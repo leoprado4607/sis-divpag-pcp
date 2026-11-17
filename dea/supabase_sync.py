@@ -23,6 +23,9 @@ Só a biblioteca padrão. Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DEA_BASE
 Uso manual (uma vez, na virada):
     python dea/supabase_sync.py criar-bucket
     python dea/supabase_sync.py semear --estado <pasta com os 2 json> --dados <dados.js>
+
+Backup fora do Supabase (Action supabase-manter-ativo.yml):
+    python dea/supabase_sync.py backup --destino <pasta>
 """
 
 import argparse
@@ -163,6 +166,31 @@ def cmd_semear(a):
     enviar_tudo(dados, estado)
 
 
+MANUAIS = ["resolvidos.json", "pendentes.json", "lancados.json", "sippes.json", "observacoes.json"]
+
+
+def cmd_backup(a):
+    # Copia para fora do Supabase o que não se recria: o estado e as decisões
+    # manuais do admin. O dados.js fica de fora (regenerável e com dados pessoais).
+    os.makedirs(os.path.join(a.destino, "estado"), exist_ok=True)
+    os.makedirs(os.path.join(a.destino, "manual"), exist_ok=True)
+    for nome in ESTADO:
+        b = baixar_obj("estado/" + nome)
+        if b is None:
+            sys.exit("ERRO: estado/%s ausente no bucket; backup não feito." % nome)
+        with open(os.path.join(a.destino, "estado", nome), "wb") as f:
+            f.write(b)
+        print("backup: estado/%s (%d bytes)" % (nome, len(b)))
+    for nome in MANUAIS:
+        b = baixar_obj("manual/" + nome)
+        if b is None:
+            print("backup: manual/%s não existe (ok)" % nome)
+            continue
+        with open(os.path.join(a.destino, "manual", nome), "wb") as f:
+            f.write(b)
+        print("backup: manual/%s (%d bytes)" % (nome, len(b)))
+
+
 def cmd_criar_bucket(a):
     corpo = json.dumps({"id": BUCKET, "name": BUCKET, "public": False}).encode()
     st, r = req("POST", "/storage/v1/bucket", corpo, "application/json")
@@ -189,9 +217,11 @@ def main():
     s.add_argument("--dados", required=True)
     s.add_argument("--sobrescrever", action="store_true")
     sub.add_parser("criar-bucket")
+    bk = sub.add_parser("backup")
+    bk.add_argument("--destino", required=True)
     a = ap.parse_args()
     {"baixar": cmd_baixar, "enviar": cmd_enviar, "semear": cmd_semear,
-     "criar-bucket": cmd_criar_bucket}[a.cmd](a)
+     "criar-bucket": cmd_criar_bucket, "backup": cmd_backup}[a.cmd](a)
 
 
 if __name__ == "__main__":

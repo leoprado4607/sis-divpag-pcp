@@ -1,0 +1,88 @@
+# Mantém os projetos Supabase (plano Free) ativos e faz backup do Painel DEA.
+#
+# Por quê: no Free o Supabase pausa o projeto após ~7 dias sem uso. Em nov/2026
+# isso derrubou a "Consulta DEA" e o "Cálculo de DEA" (painel-ea) ao mesmo tempo.
+#
+# O que faz (segunda e quinta, ~08h de Brasília, ou "Run workflow"):
+#   1. Uma consulta leve em cada projeto (Sis Consulta e painel-ea).
+#   2. Backup do que NÃO se recria do Painel DEA — estado/ (snapshot e histórico)
+#      e manual/ (decisões do admin) — CRIPTOGRAFADO (o repositório é público:
+#      qualquer conta do GitHub baixa artefatos). Fica 90 dias em Actions → este
+#      workflow → "Artifacts". Para abrir:
+#         gpg --decrypt dea-backup-AAAA-MM-DD.tar.gz.gpg | tar xz
+#      (pede a senha DEA_BACKUP_SENHA).
+#   3. Reativa este próprio workflow: o GitHub desliga agendamentos de repositório
+#      público após 60 dias sem commits.
+#
+# Secrets do repositório (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   já existem (dea-atualizar.yml)
+#   PAINEL_EA_SUPABASE_URL                    https://brwvgjxdmldlqlduspbq.supabase.co
+#   PAINEL_EA_SUPABASE_ANON_KEY               anon key do painel-ea
+#   DEA_BACKUP_SENHA                          senha longa para criptografar o backup
+name: Supabase — manter ativo e backup DEA
+
+on:
+  schedule:
+    - cron: '17 11 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  manter-ativo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      PAINEL_EA_SUPABASE_URL: ${{ secrets.PAINEL_EA_SUPABASE_URL }}
+      PAINEL_EA_SUPABASE_ANON_KEY: ${{ secrets.PAINEL_EA_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Consulta no Sis Consulta Div Pag Pes
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 \
+            "$SUPABASE_URL/rest/v1/categories?select=id&limit=1" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
+          echo "Sis Consulta: HTTP $code"
+          test "$code" = 200 || { echo "::error::Sis Consulta não respondeu (HTTP $code). Pausado? Veja o painel do Supabase."; exit 1; }
+
+      - name: Consulta no painel-ea
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 \
+            "$PAINEL_EA_SUPABASE_URL/rest/v1/indice_mensal?select=*&limit=1" \
+            -H "apikey: $PAINEL_EA_SUPABASE_ANON_KEY")
+          echo "painel-ea: HTTP $code"
+          test "$code" = 200 || { echo "::error::painel-ea não respondeu (HTTP $code). Pausado? Veja o painel do Supabase."; exit 1; }
+
+      - name: Backup do estado e das listas manuais do DEA
+        env:
+          DEA_BACKUP_SENHA: ${{ secrets.DEA_BACKUP_SENHA }}
+        run: |
+          test -n "$DEA_BACKUP_SENHA" || { echo "::error::Secret DEA_BACKUP_SENHA ausente."; exit 1; }
+          umask 077
+          dir=$(mktemp -d)
+          python dea/supabase_sync.py backup --destino "$dir/dea"
+          arq="dea-backup-$(TZ=America/Sao_Paulo date +%F).tar.gz.gpg"
+          tar -C "$dir" -czf - dea \
+            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+                  --passphrase-fd 3 -o "$RUNNER_TEMP/$arq" 3<<<"$DEA_BACKUP_SENHA"
+          rm -rf "$dir"
+          echo "ARQ=$RUNNER_TEMP/$arq" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/$arq"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dea-backup
+          path: ${{ env.ARQ }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Reativar este agendamento
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-manter-ativo.yml/enable" || true
