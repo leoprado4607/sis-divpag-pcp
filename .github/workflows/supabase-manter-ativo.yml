@@ -42,11 +42,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Conferir secrets
+        run: |
+          falta=""
+          for v in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY PAINEL_EA_SUPABASE_URL PAINEL_EA_SUPABASE_ANON_KEY; do
+            test -n "${!v}" || falta="$falta $v"
+          done
+          test -z "$falta" || { echo "::error::Secrets ausentes:$falta"; exit 1; }
+
       - name: Consulta no Sis Consulta Div Pag Pes
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 \
             "$SUPABASE_URL/rest/v1/categories?select=id&limit=1" \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY") || code=000
           echo "Sis Consulta: HTTP $code"
           test "$code" = 200 || { echo "::error::Sis Consulta não respondeu (HTTP $code). Pausado? Veja o painel do Supabase."; exit 1; }
 
@@ -54,7 +62,7 @@ jobs:
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 \
             "$PAINEL_EA_SUPABASE_URL/rest/v1/indice_mensal?select=*&limit=1" \
-            -H "apikey: $PAINEL_EA_SUPABASE_ANON_KEY")
+            -H "apikey: $PAINEL_EA_SUPABASE_ANON_KEY") || code=000
           echo "painel-ea: HTTP $code"
           test "$code" = 200 || { echo "::error::painel-ea não respondeu (HTTP $code). Pausado? Veja o painel do Supabase."; exit 1; }
 
