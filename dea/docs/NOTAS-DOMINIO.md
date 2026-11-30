@@ -111,6 +111,30 @@ não protocolo que ainda possa ser aprovado:
   informação" e textos novos não mapeados que caem na reserva `andamento`).
   Veredito único "Em análise".
 
+**Três abas, "Entre anos" unificada (pedido do usuário, 30/11/2026).** Vale
+sobre a divisão acima e sobre a seção "Aba Entre anos" mais abaixo:
+
+- As abas "Entre anos — encerrado sem pagamento" e "Entre anos — pendente de
+  análise CPEx" **deixaram de existir**. Os grupos que atravessam a virada
+  (`GRUPOS_EA`) entram nas mesmas abas dos grupos de ano único, sem distinção
+  de aba; o cartão continua mostrando o intervalo de anos e a coluna Ano.
+- "DEA pendente de análise CPEx" passou a se chamar **"Aguardando homologação
+  OD CPEx"** (`V.GC`).
+- Nova aba **"DEA aguardando análise"** (`V.GA`): grupo sem pagamento em que
+  **todos** os protocolos de classe `andamento` têm situação efetiva
+  `AGUARDANDO_ANALISE` ("Protocolado e Aguardando Análise";
+  `soAguardandoAnalise()` no painel). Basta um em curso em outra etapa
+  (aguardando documentação, envio pela DAP, homologação, homologado,
+  aprovado...) para o grupo ficar em "Aguardando homologação OD CPEx". Cada
+  grupo aparece numa aba só. Mesmos selos, "a conferir", botões de
+  administrador, "Obs" e relatório PDF das outras abas.
+- Resolvidos, mantidos pendentes, observações e lançamentos não mudam: são
+  gravados por protocolo e valem em qualquer aba. Os registros antigos guardam
+  o nome da aba de então (campo `aba`), só como texto.
+- Só o `painel.html` mudou; `build_data.py` e os `agregados` continuam iguais
+  (o Histórico ainda mostra a contagem "entre anos" do pipeline). Testado com
+  planilha sintética; **não foi medido contra os dados reais**.
+
 **Protocolo em "Homologados para lançamento" sai do grupo (pedido do usuário,
 14/10/2026).** O protocolo que está na lista `HOMOL` da aba "Homologados para
 lançamento" (inclusive os de mês da folha já registrado) já foi analisado e segue
@@ -201,6 +225,11 @@ líquido. Retrato de 16/09/2026: **78 grupos em risco** (seriam 91 pela regra do
 ano), 181 protocolos, R$ 1.091.598,72.
 
 ## Aba "Entre anos"
+
+> **Desde 30/11/2026 não há mais aba própria:** os grupos entre anos aparecem
+> nas abas "DEA encerrado sem pagamento", "DEA aguardando análise" e "Aguardando
+> homologação OD CPEx" (ver "Três abas" acima). O critério de agrupamento abaixo
+> continua valendo.
 
 O ciclo rejeição → correção → relançamento não respeita o ano civil: rejeição em
 outubro volta corrigida em janeiro. A regra "mesmo ano" deixava esses casos

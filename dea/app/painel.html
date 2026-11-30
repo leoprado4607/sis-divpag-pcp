@@ -533,9 +533,8 @@ body.modo-relatorio .rodape{display:none !important}
 
   <div class="abas" role="tablist" aria-label="Seções do painel">
     <button class="aba urgente" role="tab" id="t-grupos" aria-controls="p-grupos" aria-selected="true" type="button">DEA encerrado sem pagamento<span class="cnt" id="c-grupos">0</span></button>
-    <button class="aba" role="tab" id="t-cpex" aria-controls="p-cpex" aria-selected="false" type="button">DEA pendente de análise CPEx<span class="cnt" id="c-cpex">0</span></button>
-    <button class="aba urgente" role="tab" id="t-entreanos" aria-controls="p-entreanos" aria-selected="false" type="button">Entre anos — encerrado sem pagamento<span class="cnt" id="c-entreanos">0</span></button>
-    <button class="aba" role="tab" id="t-eacpex" aria-controls="p-eacpex" aria-selected="false" type="button">Entre anos — pendente de análise CPEx<span class="cnt" id="c-eacpex">0</span></button>
+    <button class="aba" role="tab" id="t-cpex" aria-controls="p-cpex" aria-selected="false" type="button">Aguardando homologação OD CPEx<span class="cnt" id="c-cpex">0</span></button>
+    <button class="aba" role="tab" id="t-analise" aria-controls="p-analise" aria-selected="false" type="button">DEA aguardando análise<span class="cnt" id="c-analise">0</span></button>
     <button class="aba" role="tab" id="t-pagofora" aria-controls="p-pagofora" aria-selected="false" type="button">Pago em outro ano<span class="cnt" id="c-pagofora">0</span></button>
     <button class="aba" role="tab" id="t-rejpago" aria-controls="p-rejpago" aria-selected="false" type="button">Rejeitado em grupo pago<span class="cnt" id="c-rejpago">0</span></button>
     <button class="aba" role="tab" id="t-diff" aria-controls="p-diff" aria-selected="false" type="button">Alterações do dia<span class="cnt" id="c-diff">0</span></button>
@@ -551,7 +550,7 @@ body.modo-relatorio .rodape{display:none !important}
   <!-- ============ GRUPOS ============ -->
   <section class="painel" id="p-grupos" role="tabpanel" aria-labelledby="t-grupos">
     <div class="secao-cab">
-      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI no mesmo ano</h2>
+      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI, sem pagamento e sem processo em curso</h2>
     </div>
     <p class="nota" id="notaRegra"></p>
 
@@ -576,10 +575,10 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="grupos" id="g-lista"></div>
   </section>
 
-  <!-- ============ PENDENTE DE ANÁLISE CPEx ============ -->
+  <!-- ============ AGUARDANDO HOMOLOGAÇÃO OD CPEx ============ -->
   <section class="painel" id="p-cpex" role="tabpanel" aria-labelledby="t-cpex" hidden>
     <div class="secao-cab">
-      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI no mesmo ano, com processo ainda em curso</h2>
+      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI, com processo ainda em curso no CPEx</h2>
     </div>
     <p class="nota" id="notaCP"></p>
 
@@ -604,60 +603,32 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="grupos" id="gc-lista"></div>
   </section>
 
-  <!-- ============ ENTRE ANOS ============ -->
-  <section class="painel" id="p-entreanos" role="tabpanel" aria-labelledby="t-entreanos" hidden>
+  <!-- ============ DEA AGUARDANDO ANÁLISE ============ -->
+  <section class="painel" id="p-analise" role="tabpanel" aria-labelledby="t-analise" hidden>
     <div class="secao-cab">
-      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI atravessando a virada do ano</h2>
+      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI, com processo protocolado e aguardando análise</h2>
     </div>
-    <p class="nota" id="notaEA"></p>
+    <p class="nota" id="notaGA"></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
-        <label for="e-ano">Ano</label>
-        <select id="e-ano"><option value="">Todos</option></select>
+        <label for="ga-ano">Ano</label>
+        <select id="ga-ano"><option value="">Todos</option></select>
       </div>
       <div class="campo" style="flex:1 1 220px">
-        <label for="e-busca">Nome ou Prec-cp</label>
-        <input id="e-busca" type="search" placeholder="ex.: 359172131" autocomplete="off">
+        <label for="ga-busca">Nome ou Prec-cp</label>
+        <input id="ga-busca" type="search" placeholder="ex.: MARCIO ou 411648310" autocomplete="off">
       </div>
       <div class="campo" style="flex:0 1 180px">
-        <label for="e-protocolo">Protocolo</label>
-        <input id="e-protocolo" type="search" inputmode="numeric" placeholder="ex.: 454407" autocomplete="off">
+        <label for="ga-protocolo">Protocolo</label>
+        <input id="ga-protocolo" type="search" inputmode="numeric" placeholder="ex.: 454407" autocomplete="off">
       </div>
-      <button class="btn secundario" id="e-limpar" type="button">Limpar</button>
-      <button class="btn" id="e-pdf" type="button">Relatório PDF</button>
+      <button class="btn secundario" id="ga-limpar" type="button">Limpar</button>
+      <button class="btn" id="ga-pdf" type="button">Relatório PDF</button>
     </div>
 
-    <p class="resumo-filtro"><span><b id="e-cont">0</b> grupo(s) · <b id="e-proto">0</b> protocolo(s)</span></p>
-    <div class="grupos" id="e-lista"></div>
-  </section>
-
-  <!-- ============ ENTRE ANOS — PENDENTE DE ANÁLISE CPEx ============ -->
-  <section class="painel" id="p-eacpex" role="tabpanel" aria-labelledby="t-eacpex" hidden>
-    <div class="secao-cab">
-      <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI atravessando a virada do ano, com processo ainda em curso</h2>
-    </div>
-    <p class="nota" id="notaEC"></p>
-
-    <div class="controles" style="margin-top:var(--s4)">
-      <div class="campo">
-        <label for="ec-ano">Ano</label>
-        <select id="ec-ano"><option value="">Todos</option></select>
-      </div>
-      <div class="campo" style="flex:1 1 220px">
-        <label for="ec-busca">Nome ou Prec-cp</label>
-        <input id="ec-busca" type="search" placeholder="ex.: 359172131" autocomplete="off">
-      </div>
-      <div class="campo" style="flex:0 1 180px">
-        <label for="ec-protocolo">Protocolo</label>
-        <input id="ec-protocolo" type="search" inputmode="numeric" placeholder="ex.: 454407" autocomplete="off">
-      </div>
-      <button class="btn secundario" id="ec-limpar" type="button">Limpar</button>
-      <button class="btn" id="ec-pdf" type="button">Relatório PDF</button>
-    </div>
-
-    <p class="resumo-filtro"><span><b id="ec-cont">0</b> grupo(s) · <b id="ec-proto">0</b> protocolo(s)</span></p>
-    <div class="grupos" id="ec-lista"></div>
+    <p class="resumo-filtro"><span><b id="ga-cont">0</b> grupo(s) · <b id="ga-proto">0</b> protocolo(s)</span></p>
+    <div class="grupos" id="ga-lista"></div>
   </section>
 
   <!-- ============ PAGO EM OUTRO ANO ============ -->
@@ -1190,8 +1161,8 @@ if(avisos.length){
    Grupo com protocolo pago some das abas de pendência. Mas o rejeitado cujo
    valor é DIFERENTE de todos os pagos do grupo pode ser outra dívida no mesmo
    Nr BI: ele volta para conferência na aba "Rejeitado em grupo pago".
-   Grupo SEM pagamento mas com protocolo em curso (fica em "pendente de análise
-   CPEx"): o rejeitado de valor diferente de todos os em curso também fica "a
+   Grupo SEM pagamento mas com protocolo em curso (fica em "Aguardando
+   homologação OD CPEx" ou "DEA aguardando análise"): o rejeitado de valor diferente de todos os em curso também fica "a
    conferir" ali (ex.: 534106, R$ 433,17, rejeitado junto do 534041, R$ 1.299,50,
    aprovado aguardando pagamento). Valor igual à referência continua sendo a
    tentativa corrigida. Saem da conferência os protocolos já resolvidos à mão e
@@ -1295,7 +1266,8 @@ AVULSO_PROTOS.forEach(function(pr){
    protocolo EM CURSO cujo valor é diferente de todos os pagos do grupo ainda
    não foi pago — pode ser a correção de outra dívida (ex.: 536757, R$ 1.553,19,
    refazendo o rejeitado 531490, no grupo do 531488, R$ 517,73, pago). Esses
-   protocolos vão para "DEA pendente de análise CPEx" num grupo próprio (um por
+   protocolos vão para "Aguardando homologação OD CPEx" (ou "DEA aguardando
+   análise") num grupo próprio (um por
    grupo de origem e ano). O grupo pago não muda. Ficam de fora os mantidos
    pendentes (já viram avulsos); os resolvidos manualmente somem pela regra de
    sempre; os homologados saem em tirarHomologados(). */
@@ -1366,6 +1338,15 @@ function naoPago(g){ return g.status !== 'resolvido'; }
 // aguardando pagamento, aguardando envio pela DAP, homologado...): ainda pode
 // ser pago. Só rejeitados/excluídos = encerrado sem pagamento.
 function emCurso(g){ return g.itens.some(function(p){ return p.sit_efetiva_classe === 'andamento'; }); }
+// Aba "DEA aguardando análise" (30/11/2026, pedido do usuário): grupo em curso em
+// que TODOS os protocolos em curso estão em "Protocolado e Aguardando Análise".
+// Basta um já em outra etapa (aguardando documentação, envio pela DAP,
+// homologação, homologado, aprovado...) para o grupo ficar em "Aguardando
+// homologação OD CPEx". Cada grupo aparece numa aba só.
+function soAguardandoAnalise(g){
+  var and = g.itens.filter(function(p){ return p.sit_efetiva_classe === 'andamento'; });
+  return and.length > 0 && and.every(function(p){ return p.sit_efetiva_cod === 'AGUARDANDO_ANALISE'; });
+}
 var V = {};
 function recortar(){
   V.P  = P.filter(porSeg);
@@ -1377,16 +1358,16 @@ function recortar(){
   function pend(g){ return porSeg(g) && g.itens.length > 0 && naoPago(g) && !resolvidoManual(g); }
   // Os avulsos (mantido pendente vindo de grupo pago) entram junto (29/09/2026),
   // e os em curso de valor diferente em grupo pago (15/10/2026).
-  var anoUnico = GRUPOS.concat(GRUPOS_AVULSOS, GRUPOS_EMCURSO_PAGO);
-  V.G  = anoUnico.filter(function(g){ return pend(g) && !emCurso(g); });
-  V.GC = anoUnico.filter(function(g){ return pend(g) && emCurso(g); });
+  // 30/11/2026 (pedido do usuário): os grupos "Entre anos" (GRUPOS_EA) deixam de
+  // ter abas próprias e entram nas mesmas abas dos grupos de ano único.
+  var semPago = GRUPOS.concat(GRUPOS_AVULSOS, GRUPOS_EMCURSO_PAGO, GRUPOS_EA);
+  V.G  = semPago.filter(function(g){ return pend(g) && !emCurso(g); });
+  V.GC = semPago.filter(function(g){ return pend(g) && emCurso(g) && !soAguardandoAnalise(g); });
+  V.GA = semPago.filter(function(g){ return pend(g) && soAguardandoAnalise(g); });
   V.RP = GRUPOS_COM_PAGO.filter(function(g){ return porSeg(g) && g._conferir.length; })
     .sort(function(a,b){ return b.ano - a.ano || (a.prec_cp < b.prec_cp ? -1 : 1); });
   V.MP = PENDENTES.filter(function(r){ return segOK(segDoResolvido(r)); })
     .sort(function(a,b){ return a.em < b.em ? 1 : a.em > b.em ? -1 : 0; });
-  // "Entre anos" segue a mesma divisão (21/09/2026): V.EA encerrados, V.EC em curso.
-  V.EA = GRUPOS_EA.filter(function(g){ return pend(g) && !emCurso(g); });
-  V.EC = GRUPOS_EA.filter(function(g){ return pend(g) && emCurso(g); });
   V.RM = RESOLVIDOS.filter(function(r){ return segOK(segDoResolvido(r)); })
     .sort(function(a,b){ return a.em < b.em ? 1 : a.em > b.em ? -1 : 0; });
   V.PF = GRUPOS_PF.filter(porSeg);
@@ -1464,7 +1445,7 @@ document.getElementById('rod-fonte').textContent = META.fonte + ' · retrato de 
 document.getElementById('rod-org').textContent = META.organizacao;
 
 /* ---------- abas ---------- */
-var ABAS = ['grupos','cpex','entreanos','eacpex','pagofora','rejpago','diff','fila','historico','homologados','resolvidos','mantidos','consulta','geral'];
+var ABAS = ['grupos','cpex','analise','pagofora','rejpago','diff','fila','historico','homologados','resolvidos','mantidos','consulta','geral'];
 function mostrarAba(id){
   ABAS.forEach(function(a){
     var t = document.getElementById('t-'+a), p = document.getElementById('p-'+a);
@@ -1480,8 +1461,7 @@ ABAS.forEach(function(a){
 function renderBadges(){
   document.getElementById('c-grupos').textContent = num(V.G.length);
   document.getElementById('c-cpex').textContent = num(V.GC.length);
-  document.getElementById('c-entreanos').textContent = num(V.EA.length);
-  document.getElementById('c-eacpex').textContent = num(V.EC.length);
+  document.getElementById('c-analise').textContent = num(V.GA.length);
   document.getElementById('c-pagofora').textContent =
     num(V.PF.length);
   document.getElementById('c-diff').textContent = V.DIFF.disponivel ? num(V.DIFF.total) : '—';
@@ -1503,23 +1483,24 @@ function renderBadges(){
    ======================================================================= */
 document.getElementById('notaRegra').innerHTML =
   'Reúne protocolos do <b>mesmo nome</b>, <b>mesmo Prec-cp</b> e <b>mesmo Nr BI</b> (desconsiderados os '+
-  'zeros à esquerda), no <b>mesmo ano</b>, qualquer que seja o valor — o padrão de um processo rejeitado, '+
+  'zeros à esquerda), qualquer que seja o valor — o padrão de um processo rejeitado, '+
   'corrigido e relançado. Quem tem <b>um único protocolo</b> também aparece, como grupo de 1. '+
-  'Os que atravessam a virada do ano estão na aba <b>Entre anos</b>. '+
+  'Os grupos que <b>atravessam a virada do ano</b> também ficam aqui, com a coluna Ano e o intervalo no cabeçalho. '+
   'Aqui ficam só os grupos <b>encerrados sem pagamento</b>: nenhum protocolo foi pago e nenhum segue em curso — '+
-  'todos foram rejeitados/restituídos ou excluídos pelo operador. Se algum protocolo do grupo ainda pode ser aprovado '+
-  '(aguardando análise, aprovado aguardando pagamento, aguardando envio pela DAP, homologado etc.), o grupo está na aba '+
-  '<b>DEA pendente de análise CPEx</b>. '+
+  'todos foram rejeitados/restituídos ou excluídos pelo operador. Se algum protocolo do grupo ainda pode ser aprovado, '+
+  'o grupo está em <b>DEA aguardando análise</b> (os em curso ainda estão protocolados e aguardando análise) ou em '+
+  '<b>Aguardando homologação OD CPEx</b> (algum já passou dessa etapa). '+
   '<b>Em risco</b>: há tentativa rejeitada e o crédito não saiu. '+
   '<b>Atenção</b>: todos excluídos pelo operador. '+
   'Grupos em que algum protocolo foi pago não aparecem aqui. '+
   'A situação considerada é a da aba Acompanhamento; para os processos que ainda aguardam avaliação do CPEx, vale a da aba DEA.';
 
 document.getElementById('notaCP').innerHTML =
-  'Mesmo critério de agrupamento da aba <b>DEA encerrado sem pagamento</b> (mesmo nome, Prec-cp e Nr BI, no mesmo ano, '+
-  'qualquer valor, inclusive quem tem um único protocolo), mas aqui ficam os grupos sem pagamento em que <b>ao menos um protocolo ainda está em curso</b> — '+
-  'protocolado e aguardando análise ou documentação, analisado aguardando envio pela DAP ou homologação, homologado, '+
+  'Mesmo critério de agrupamento da aba <b>DEA encerrado sem pagamento</b> (mesmo nome, Prec-cp e Nr BI, '+
+  'qualquer valor, inclusive quem tem um único protocolo e os grupos que atravessam a virada do ano), mas aqui ficam os grupos sem pagamento em que <b>ao menos um protocolo ainda está em curso</b> '+
+  'e já saiu de “Protocolado e Aguardando Análise” — aguardando documentação, analisado aguardando envio pela DAP ou homologação, homologado, '+
   'aprovado aguardando pagamento, pagamento autorizado ou processado. Ainda há chance de o crédito sair: acompanhe até o pagamento. '+
+  'Se todos os em curso ainda aguardam análise, o grupo está em <b>DEA aguardando análise</b>. '+
   'O protocolo <b>rejeitado com valor diferente</b> do que está em curso fica destacado como <b>a conferir</b>: pode ser outra dívida. '+
   'Se o administrador o <b>mantiver pendente</b>, ele sai do grupo e passa a figurar sozinho em <b>DEA encerrado sem pagamento</b>. '+
   'Grupos em que algum protocolo foi pago não aparecem aqui, exceto o protocolo <b>em curso com valor diferente</b> de todos '+
@@ -1527,11 +1508,22 @@ document.getElementById('notaCP').innerHTML =
   'sai do grupo, e os demais continuam aqui (ou em <b>DEA encerrado sem pagamento</b>, se nenhum seguir em curso). '+
   'A situação considerada é a da aba Acompanhamento; para os processos que ainda aguardam avaliação do CPEx, vale a da aba DEA.';
 
+document.getElementById('notaGA').innerHTML =
+  'Mesmo critério de agrupamento da aba <b>DEA encerrado sem pagamento</b> (mesmo nome, Prec-cp e Nr BI, '+
+  'qualquer valor, inclusive quem tem um único protocolo e os grupos que atravessam a virada do ano), mas aqui ficam os grupos sem pagamento '+
+  'em que <b>todos os protocolos em curso</b> estão em <b>Protocolado e Aguardando Análise</b>. '+
+  'Quando algum deles avança no fluxo (documentação, envio pela DAP, homologação etc.), o grupo passa para '+
+  '<b>Aguardando homologação OD CPEx</b>; se todos forem rejeitados ou excluídos, para <b>DEA encerrado sem pagamento</b>. '+
+  'O protocolo <b>rejeitado com valor diferente</b> do que está em curso fica destacado como <b>a conferir</b>: pode ser outra dívida. '+
+  'Grupos em que algum protocolo foi pago não aparecem aqui, exceto o protocolo <b>em curso com valor diferente</b> de todos '+
+  'os pagos, que aparece num grupo próprio com o selo <b>grupo com pago</b>. '+
+  'A situação considerada é a da aba Acompanhamento; para os processos que ainda aguardam avaliação do CPEx, vale a da aba DEA.';
+
 var gEstado = {ano:'', busca:'', protocolo:''};
 
 (function(){
   var anos = A.anos.slice().sort(function(a,b){ return b-a; });
-  ['g-ano', 'gc-ano', 'e-ano', 'ec-ano', 'pf-ano', 'rp-ano'].forEach(function(id){
+  ['g-ano', 'gc-ano', 'ga-ano', 'pf-ano', 'rp-ano'].forEach(function(id){
     var sel = document.getElementById(id);
     anos.forEach(function(a){
       var o = document.createElement('option'); o.value = a; o.textContent = a; sel.appendChild(o);
@@ -1593,7 +1585,7 @@ function desenharGrupos(lista, pref, modo){
       cls = 'atencao'; verd = 'A conferir';
       cont.push('<span class="selo-aviso" title="Rejeitado com valor diferente do protocolo pago do grupo">'+
         'a conferir: '+esc(g._conferir.join(', '))+'</span>');
-    } else if(modo === 'cpex' || modo === 'eacpex'){
+    } else if(modo === 'cpex' || modo === 'analise'){
       cls = 'atencao'; verd = 'Em análise';
       if(g._pagoDe){
         cont.push('<span class="selo-aviso" title="Em curso com valor diferente do protocolo pago do mesmo grupo">'+
@@ -1624,7 +1616,7 @@ function desenharGrupos(lista, pref, modo){
         '<span class="grupo-id">'+
           '<span class="grupo-nome">'+esc(g.nomes.join(' / ') || '(sem nome)')+'</span>'+
           '<span class="grupo-meta">Prec-cp '+esc(g.prec_cp)+' &middot; '+
-            ((modo==='ea' || g.anos)
+            (g.anos
               ? esc(g.anos_txt)+' &middot; '+esc(g.intervalo)+' ('+g.meses+' meses)'
               : g.ano)+
             ' &middot; Nr BI '+esc(g.nr_bi || '???')+' &middot; '+g.qtd+(g.qtd===1?' protocolo':' protocolos')+' &middot; total '+
@@ -1701,16 +1693,18 @@ function explicacaoGrupo(g, modo){
       (pagoOrig ? (varios ? 'esses pagamentos' : 'esse pagamento') : (varios ? 'eles' : 'ele'))+
       ' — por isso aparece aqui sozinho.';
   }
+  // Grupo que atravessa a virada do ano (antiga aba "Entre anos", unificada em 30/11/2026).
+  var virada = g.anos ? ' O ciclo atravessa a virada do ano ('+g.intervalo+').' : '';
   var expl = modo === 'cpex'
-    ? 'Nenhum protocolo deste grupo consta como pago, mas ao menos um ainda está em curso no fluxo do CPEx — o crédito ainda pode sair. Acompanhe até o pagamento; se o protocolo em curso for rejeitado ou excluído, o grupo passa para "DEA encerrado sem pagamento".'
-    : modo === 'eacpex'
-    ? 'Nenhum protocolo deste grupo consta como pago, mas ao menos um ainda está em curso no fluxo do CPEx — o crédito ainda pode sair. O ciclo atravessa a virada do ano ('+g.intervalo+'). Se o protocolo em curso for rejeitado ou excluído, o grupo passa para "Entre anos — encerrado sem pagamento".'
+    ? 'Nenhum protocolo deste grupo consta como pago, mas ao menos um ainda está em curso no fluxo do CPEx — o crédito ainda pode sair.'+virada+' Acompanhe até o pagamento; se o protocolo em curso for rejeitado ou excluído, o grupo passa para "DEA encerrado sem pagamento".'
+    : modo === 'analise'
+    ? 'Nenhum protocolo deste grupo consta como pago, e os que seguem em curso estão protocolados e aguardando análise do CPEx — o crédito ainda pode sair.'+virada+' Quando algum for analisado, o grupo passa para "Aguardando homologação OD CPEx"; se for rejeitado ou excluído, para "DEA encerrado sem pagamento".'
+    : modo === 'ano' && g.anos && g.status === 'risco'
+    ? 'Nenhum protocolo deste grupo consta como pago e nenhum segue em curso: as tentativas foram rejeitadas/restituídas (ou excluídas) e a correção não gerou pagamento. O ciclo atravessa a virada do ano ('+g.intervalo+').'
     : modo === 'ano' && g.status === 'risco' && g.qtd === 1
     ? 'Protocolo único deste nome, Prec-cp e Nr BI no ano: foi rejeitado/restituído e não há pagamento nem nova tentativa em curso. Confira se o crédito foi relançado ou se segue pendente.'
     : modo === 'ano' && g.status === 'risco'
     ? 'Nenhum protocolo deste grupo consta como pago e nenhum segue em curso: as tentativas foram rejeitadas/restituídas (ou excluídas) e a correção não gerou pagamento. É o caso que exige conferência: o crédito segue pendente.'
-    : modo === 'ea' && g.status === 'risco'
-    ? 'Nenhum protocolo deste grupo consta como pago e nenhum segue em curso: as tentativas foram rejeitadas/restituídas (ou excluídas) e a correção não gerou pagamento — e o ciclo atravessa a virada do ano ('+g.intervalo+'), por isso ele não aparece em "DEA encerrado sem pagamento", que agrupa apenas dentro do mesmo ano.'
     : g.status === 'risco'
     ? 'Nenhum protocolo deste grupo consta como pago e ainda há processo em aberto. É o caso que exige conferência: se as tentativas foram rejeitadas e a correção não gerou pagamento, o crédito segue pendente.'
     : g.status === 'atencao'
@@ -1731,7 +1725,7 @@ function explicacaoGrupo(g, modo){
           : 'Há tentativas não pagas antes e depois do pagamento — confira se as posteriores se referem ao mesmo crédito.');
     }
   }
-  if((modo === 'cpex' || modo === 'eacpex') && g._conferir && g._conferir.length){
+  if((modo === 'cpex' || modo === 'analise') && g._conferir && g._conferir.length){
     expl += ' Os protocolos destacados foram rejeitados com valor diferente do que está em curso — podem ser outra '+
       'dívida. Confira cada um: se é o mesmo crédito, envie para resolvidos; se é outra pendência, mantenha pendente '+
       '(ele sai deste grupo e passa a figurar sozinho em "DEA encerrado sem pagamento").';
@@ -1745,7 +1739,7 @@ function corpoGrupo(g, modo){
   var rp = modo === 'rp', mant = modo !== 'pf' && !rp && mantidoManual(g);
   // Rejeitado de valor diferente, com ação por protocolo: em "Rejeitado em grupo
   // pago" e nas abas "pendente de análise CPEx" (29/09/2026).
-  var confLista = (rp || modo === 'cpex' || modo === 'eacpex') ? (g._conferir || []) : [];
+  var confLista = (rp || modo === 'cpex' || modo === 'analise') ? (g._conferir || []) : [];
   // Separar um protocolo sem relação com os demais (05/10/2026, pedido do usuário):
   // nas abas de grupos sem pagamento, com 2+ protocolos, cada linha tem "Manter
   // pendente" só daquele protocolo; ele vira avulso e o grupo segue sem ele
@@ -1766,7 +1760,7 @@ function corpoGrupo(g, modo){
     return '<tr'+(conf ? ' class="a-conferir"' : '')+'>'+
       '<td class="mono">'+esc(p.protocolo)+'</td>'+
       '<td class="mono">'+esc(p.data)+'</td>'+
-      ((modo==='ea' || g.anos) ? '<td class="mono">'+esc(p.ano)+'</td>' : '')+
+      (g.anos ? '<td class="mono">'+esc(p.ano)+'</td>' : '')+
       '<td class="num">'+esc(p.valor_fmt)+'</td>'+
       '<td>'+esc(p.nr_bi || '???')+'</td>'+
       '<td><span class="selo '+esc(p.sit_dea_classe)+'">'+esc(p.sit_dea)+'</span></td>'+
@@ -1861,7 +1855,7 @@ function corpoGrupo(g, modo){
   return '<p class="grupo-expl">'+esc(expl)+'</p>'+ avisoPessoa +
     '<div class="rolagem"><table class="tbl-interna"><thead><tr>'+
       '<th scope="col">Protocolo</th><th scope="col">Data</th>'+
-      ((modo==='ea' || g.anos) ? '<th scope="col">Ano</th>' : '')+'<th scope="col">Valor</th>'+
+      (g.anos ? '<th scope="col">Ano</th>' : '')+'<th scope="col">Valor</th>'+
       '<th scope="col">Nr BI</th><th scope="col">Situação — DEA</th>'+
       '<th scope="col">Situação — Acompanhamento</th><th scope="col">Parecer</th>'+
       (colAcao ? '<th scope="col">Ação</th>' : '')+
@@ -1869,14 +1863,14 @@ function corpoGrupo(g, modo){
     (MODOS_OBS[modo] ? obsHTML(g) : '') + acoes;
 }
 // Abas com o botão "Obs" (07/10/2026).
-var MODOS_OBS = {ano:1, cpex:1, ea:1, eacpex:1};
+var MODOS_OBS = {ano:1, cpex:1, analise:1};
 
 /* ---------- ponte com a página que embute o painel ----------
    O painel não faz requisições (CSP connect-src 'none'): o pedido vai por
    postMessage para a ferramenta (DeaDashboard), que pede o motivo, chama o
    /api/dea e recarrega o painel. */
-var NOME_ABA = {ano:'DEA encerrado sem pagamento', cpex:'DEA pendente de análise CPEx',
-                ea:'Entre anos — encerrado sem pagamento', eacpex:'Entre anos — pendente de análise CPEx',
+var NOME_ABA = {ano:'DEA encerrado sem pagamento', cpex:'Aguardando homologação OD CPEx',
+                analise:'DEA aguardando análise',
                 rp:'Rejeitado em grupo pago'};
 function avisarPai(msg){
   if(window.parent === window){
@@ -1930,7 +1924,7 @@ document.getElementById('g-limpar').addEventListener('click', function(){
 });
 pintaGrupos();
 
-/* ---- 1a. Pendente de análise CPEx ---- */
+/* ---- 1a. Aguardando homologação OD CPEx ---- */
 var gcEstado = {ano:'', busca:'', protocolo:''};
 function cpexFiltrados(){ return filtrarGrupos(V.GC, gcEstado); }
 function pintaCP(){ desenharGrupos(cpexFiltrados(), 'gc', 'cpex'); }
@@ -1947,71 +1941,22 @@ document.getElementById('gc-limpar').addEventListener('click', function(){
 });
 pintaCP();
 
-/* =======================================================================
-   1b. GRUPOS ENTRE ANOS
-   ======================================================================= */
-document.getElementById('notaEA').innerHTML =
-  'O ciclo rejeição → correção → relançamento não respeita o calendário: um processo rejeitado em '+
-  'outubro costuma voltar corrigido em janeiro. Esta tela aplica o mesmo critério da aba '+
-  '<b>DEA encerrado sem pagamento</b> (mesmo nome, Prec-cp e Nr BI) <b>sem a trava do ano</b>, e mostra '+
-  'apenas os grupos que <b>atravessam a virada</b> — os de ano único já estão naquela aba. Aqui ficam só os '+
-  'grupos <b>encerrados sem pagamento</b>: nenhum protocolo pago e nenhum em curso. Se algum protocolo do grupo '+
-  'ainda pode ser aprovado, o grupo está em <b>Entre anos — pendente de análise CPEx</b>; se algum foi pago, '+
-  'em <b>Pago em outro ano</b>. '+
-  '<span id="ea-numeros"></span>';
+/* ---- 1b. DEA aguardando análise (30/11/2026) ---- */
+var gaEstado = {ano:'', busca:'', protocolo:''};
+function analiseFiltrados(){ return filtrarGrupos(V.GA, gaEstado); }
+function pintaGA(){ desenharGrupos(analiseFiltrados(), 'ga', 'analise'); }
 
-document.getElementById('notaEC').innerHTML =
-  'Mesmo critério de <b>Entre anos — encerrado sem pagamento</b> (mesmo nome, Prec-cp e Nr BI, sem a trava do ano, '+
-  'só os grupos que atravessam a virada), mas aqui ficam os grupos sem pagamento em que <b>ao menos um protocolo '+
-  'ainda está em curso</b> — protocolado e aguardando análise ou documentação, analisado aguardando envio pela DAP '+
-  'ou homologação, homologado, aprovado aguardando pagamento, pagamento autorizado ou processado. Ainda há chance '+
-  'de o crédito sair: acompanhe até o pagamento. O protocolo que está em <b>Homologados para lançamento</b> sai do '+
-  'grupo, e os demais continuam aqui (ou em <b>Entre anos — encerrado sem pagamento</b>, se nenhum seguir em curso). '+
-  'Os de ano único estão em <b>DEA pendente de análise CPEx</b>.';
-
-function notaEANumeros(){
-  var r = V.EA.filter(function(g){ return g.status === 'risco'; });
-  var precs = {}; r.forEach(function(g){ precs[g.prec_cp] = 1; });
-  document.getElementById('ea-numeros').innerHTML = r.length
-    ? 'Neste recorte há <b>'+num(r.length)+'</b> grupo(s) em risco, somando <b>'+
-      num(r.reduce(function(t,g){return t+g.qtd;},0))+'</b> protocolos de <b>'+
-      num(Object.keys(precs).length)+'</b> Prec-cp e <b>'+esc(brl(valorVivo(r)))+'</b> sem pagamento.'
-    : 'Neste recorte não há grupo em risco encerrado sem pagamento atravessando a virada do ano.';
-}
-
-var eEstado = {ano:'', busca:'', protocolo:''};
-
-function eaFiltrados(){ return filtrarGrupos(V.EA, eEstado); }
-function pintaEA(){ notaEANumeros(); desenharGrupos(eaFiltrados(), 'e', 'ea'); }
-
-document.getElementById('e-ano').addEventListener('change', function(){ eEstado.ano = this.value; pintaEA(); });
-document.getElementById('e-busca').addEventListener('input', function(){ eEstado.busca = this.value; pintaEA(); });
-document.getElementById('e-protocolo').addEventListener('input', function(){ eEstado.protocolo = this.value; pintaEA(); });
-document.getElementById('e-limpar').addEventListener('click', function(){
-  eEstado = {ano:'', busca:'', protocolo:''};
-  document.getElementById('e-ano').value = '';
-  document.getElementById('e-busca').value = '';
-  document.getElementById('e-protocolo').value = '';
-  pintaEA();
+document.getElementById('ga-ano').addEventListener('change', function(){ gaEstado.ano = this.value; pintaGA(); });
+document.getElementById('ga-busca').addEventListener('input', function(){ gaEstado.busca = this.value; pintaGA(); });
+document.getElementById('ga-protocolo').addEventListener('input', function(){ gaEstado.protocolo = this.value; pintaGA(); });
+document.getElementById('ga-limpar').addEventListener('click', function(){
+  gaEstado = {ano:'', busca:'', protocolo:''};
+  document.getElementById('ga-ano').value = '';
+  document.getElementById('ga-busca').value = '';
+  document.getElementById('ga-protocolo').value = '';
+  pintaGA();
 });
-pintaEA();
-
-/* ---- 1b'. Entre anos — pendente de análise CPEx ---- */
-var ecEstado = {ano:'', busca:'', protocolo:''};
-function ecFiltrados(){ return filtrarGrupos(V.EC, ecEstado); }
-function pintaEC(){ desenharGrupos(ecFiltrados(), 'ec', 'eacpex'); }
-
-document.getElementById('ec-ano').addEventListener('change', function(){ ecEstado.ano = this.value; pintaEC(); });
-document.getElementById('ec-busca').addEventListener('input', function(){ ecEstado.busca = this.value; pintaEC(); });
-document.getElementById('ec-protocolo').addEventListener('input', function(){ ecEstado.protocolo = this.value; pintaEC(); });
-document.getElementById('ec-limpar').addEventListener('click', function(){
-  ecEstado = {ano:'', busca:'', protocolo:''};
-  document.getElementById('ec-ano').value = '';
-  document.getElementById('ec-busca').value = '';
-  document.getElementById('ec-protocolo').value = '';
-  pintaEC();
-});
-pintaEC();
+pintaGA();
 
 /* =======================================================================
    1c. PAGO EM OUTRO ANO
@@ -2019,7 +1964,7 @@ pintaEC();
 document.getElementById('notaPF').innerHTML =
   'Grupos de protocolos do <b>mesmo nome</b>, <b>mesmo Prec-cp</b> e <b>mesmo Nr BI</b> (qualquer que seja o '+
   'valor) que <b>atravessam a virada do ano</b> e em que <b>algum protocolo foi pago</b>. Os que não têm '+
-  'pagamento ficam na aba <b>Entre anos</b>. '+
+  'pagamento ficam nas abas <b>DEA encerrado sem pagamento</b>, <b>DEA aguardando análise</b> e <b>Aguardando homologação OD CPEx</b>. '+
   '<span id="pf-numeros"></span>';
 
 function notaPFNumeros(){
@@ -2670,7 +2615,8 @@ function renderGeral(){
     ['Situação divergente entre as abas', num(V.P.filter(function(x){return x.divergente;}).length)],
     ['Só no Acompanhamento (outras OM / anos anteriores)', num(A.so_no_acompanhamento)],
     ['Grupos DEA encerrado sem pagamento', num(V.G.length)],
-    ['Grupos DEA pendente de análise CPEx', num(V.GC.length)]
+    ['Grupos DEA aguardando análise', num(V.GA.length)],
+    ['Grupos aguardando homologação OD CPEx', num(V.GC.length)]
   ];
   var extra = Object.keys(cse).sort(function(a,b){return cse[b]-cse[a];}).map(function(k){
     var s = {rotulo:k, qtd:cse[k]};
@@ -2729,9 +2675,11 @@ function relLegenda(modo){
     : modo === 'pf'
     ? [['resolvido','Pagamento posterior','O pagamento veio depois de todas as tentativas não pagas do grupo: o crédito saiu e o grupo deixa de ser pendência.'],
        ['atencao','Pagamento anterior ou misto','O pagamento veio antes de alguma tentativa não paga do grupo. Não comprova a quitação dessas tentativas: confira a competência de cada processo.']]
-    : (modo === 'cpex' || modo === 'eacpex')
-    ? [['atencao','Em análise','Nenhum protocolo do grupo consta como pago, mas ao menos um ainda está em curso no fluxo do CPEx (aguardando análise, envio pela DAP ou homologação, homologado, aprovado aguardando pagamento etc.). O crédito ainda pode sair.']]
-    : (modo === 'ano' || modo === 'ea')
+    : modo === 'analise'
+    ? [['atencao','Em análise','Nenhum protocolo do grupo consta como pago, e os que seguem em curso estão protocolados e aguardando análise do CPEx. O crédito ainda pode sair.']]
+    : modo === 'cpex'
+    ? [['atencao','Em análise','Nenhum protocolo do grupo consta como pago, mas ao menos um ainda está em curso no fluxo do CPEx (aguardando documentação, envio pela DAP ou homologação, homologado, aprovado aguardando pagamento etc.). O crédito ainda pode sair.']]
+    : modo === 'ano'
     ? [['risco','Em risco','Nenhum protocolo do grupo consta como pago e nenhum segue em curso: as tentativas foram rejeitadas/restituídas e a correção não gerou pagamento. O crédito segue pendente.'],
        ['atencao','Atenção','Nenhum pago e todos excluídos pelo operador. Não houve pagamento — confira se o direito foi abandonado por engano.']]
     : [['risco','Em risco','Nenhum protocolo do grupo consta como pago e ainda há processo em aberto. É o caso que exige conferência: se as tentativas foram rejeitadas e a correção não gerou pagamento, o crédito segue pendente.'],
@@ -2766,17 +2714,17 @@ function relCapa(tit, sub, inds, filtros){
 }
 
 function relTabela(g, modo){
-  var cols = (modo === 'ea' || g.anos) ? 7 : 6;
-  var cab = '<tr><th>Protocolo</th><th>Data</th>'+((modo==='ea' || g.anos)?'<th>Ano</th>':'')+
+  var cols = g.anos ? 7 : 6;
+  var cab = '<tr><th>Protocolo</th><th>Data</th>'+(g.anos?'<th>Ano</th>':'')+
     '<th class="num">Valor</th><th>Nr BI</th><th>Situação (DEA)</th>'+
     '<th>Situação (Acomp.)</th></tr>';
   var linhas = g.itens.map(function(p){
-    var conf = (modo === 'rp' || modo === 'cpex' || modo === 'eacpex') &&
+    var conf = (modo === 'rp' || modo === 'cpex' || modo === 'analise') &&
       (g._conferir || []).indexOf(String(p.protocolo)) !== -1;
     var tr = '<tr>'+
       '<td class="mono">'+esc(p.protocolo)+(conf ? ' <span class="selo-aviso">a conferir</span>' : '')+'</td>'+
       '<td class="mono">'+esc(p.data)+'</td>'+
-      ((modo==='ea' || g.anos) ? '<td class="mono">'+esc(p.ano)+'</td>' : '')+
+      (g.anos ? '<td class="mono">'+esc(p.ano)+'</td>' : '')+
       '<td class="num">'+esc(p.valor_fmt)+'</td>'+
       '<td>'+esc(p.nr_bi || '???')+'</td>'+
       '<td>'+selo(p.sit_dea_classe, p.sit_dea)+'</td>'+
@@ -2814,7 +2762,7 @@ function relGrupo(g, modo){
     verd = (post || (g.origem === 'entre_anos' && pf.sentido === 'misto')) ? 'Pago em '+pf.anos_txt : 'Pagamento anterior';
   } else if(modo === 'rp'){
     cls = 'atencao'; verd = 'A conferir';
-  } else if(modo === 'cpex' || modo === 'eacpex'){
+  } else if(modo === 'cpex' || modo === 'analise'){
     cls = 'atencao'; verd = 'Em análise';
   } else if(g.resolvido_por === 'ano_posterior'){
     verd = 'Pago em '+pf.anos_txt;
@@ -2836,7 +2784,7 @@ function relGrupo(g, modo){
   }
 
   var meta = 'Prec-cp '+esc(g.prec_cp)+' · '+
-    ((modo === 'ea' || g.anos)
+    (g.anos
       ? esc(g.anos_txt)+' · '+esc(g.intervalo)+' ('+g.meses+' meses)'
       : esc(g.ano))+
     ' · '+esc(g.segmento||'')+' · Nr BI '+esc(g.nr_bi || '???')+' · '+g.qtd+(g.qtd===1?' protocolo':' protocolos')+' · total '+
@@ -2902,8 +2850,9 @@ document.getElementById('g-pdf').addEventListener('click', function(){
   var lista = gruposFiltrados(), risco = riscoDe(V.G);
   abrirRelatorio(
     relCapa('DEA encerrado sem pagamento',
-      'Protocolos do mesmo nome, Prec-cp e Nr BI, no mesmo ano, qualquer que seja o valor '+
-      '— o padrão de um processo rejeitado, corrigido e relançado —, inclusive quem tem um único protocolo. '+
+      'Protocolos do mesmo nome, Prec-cp e Nr BI, qualquer que seja o valor '+
+      '— o padrão de um processo rejeitado, corrigido e relançado —, inclusive quem tem um único protocolo '+
+      'e os grupos que atravessam a virada do ano. '+
       'Constam só os grupos em que nenhum protocolo foi pago e nenhum segue em curso: todos '+
       'rejeitados/restituídos ou excluídos pelo operador.',
       [['Grupos no relatório', num(lista.length)],
@@ -2916,13 +2865,14 @@ document.getElementById('g-pdf').addEventListener('click', function(){
     relLista(lista, 'ano', 'Nenhum grupo corresponde aos filtros.')+'</section>');
 });
 
-/* ---- 1a. DEA pendente de análise CPEx ---- */
+/* ---- 1a. Aguardando homologação OD CPEx ---- */
 document.getElementById('gc-pdf').addEventListener('click', function(){
   var lista = cpexFiltrados();
   abrirRelatorio(
-    relCapa('DEA pendente de análise CPEx',
-      'Protocolos do mesmo nome, Prec-cp e Nr BI, no mesmo ano, qualquer que seja o valor '+
-      '(inclusive quem tem um único protocolo), sem pagamento e com ao menos um protocolo ainda em curso no fluxo do CPEx — o crédito '+
+    relCapa('Aguardando homologação OD CPEx',
+      'Protocolos do mesmo nome, Prec-cp e Nr BI, qualquer que seja o valor '+
+      '(inclusive quem tem um único protocolo e os grupos que atravessam a virada do ano), sem pagamento e com ao menos um '+
+      'protocolo ainda em curso no fluxo do CPEx, já fora de “Protocolado e Aguardando Análise” — o crédito '+
       'ainda pode sair.',
       [['Grupos no relatório', num(lista.length)],
        ['Protocolos', num(lista.reduce(function(a,g){ return a+g.qtd; }, 0))],
@@ -2934,41 +2884,22 @@ document.getElementById('gc-pdf').addEventListener('click', function(){
     relLista(lista, 'cpex', 'Nenhum grupo corresponde aos filtros.')+'</section>');
 });
 
-/* ---- 2. Entre anos ---- */
-document.getElementById('e-pdf').addEventListener('click', function(){
-  var lista = eaFiltrados(), risco = riscoDe(V.EA);
+/* ---- 1b. DEA aguardando análise ---- */
+document.getElementById('ga-pdf').addEventListener('click', function(){
+  var lista = analiseFiltrados();
   abrirRelatorio(
-    relCapa('DEA encerrado sem pagamento atravessando a virada do ano',
-      'O ciclo rejeição → correção → relançamento não respeita o calendário: um processo '+
-      'rejeitado em outubro costuma voltar corrigido em janeiro. Aqui vale o mesmo critério da '+
-      'aba DEA encerrado sem pagamento (mesmo nome, Prec-cp e Nr BI) sem a trava do ano, e constam '+
-      'apenas os grupos que atravessam a virada, sem protocolo pago nem em curso.',
+    relCapa('DEA aguardando análise',
+      'Protocolos do mesmo nome, Prec-cp e Nr BI, qualquer que seja o valor (inclusive quem tem um único '+
+      'protocolo e os grupos que atravessam a virada do ano), sem pagamento e com os protocolos em curso '+
+      'ainda protocolados e aguardando análise do CPEx — o crédito ainda pode sair.',
       [['Grupos no relatório', num(lista.length)],
        ['Protocolos', num(lista.reduce(function(a,g){ return a+g.qtd; }, 0))],
-       ['Em risco no recorte', num(risco.length)],
-       ['Valor em risco', brl(valorVivo(risco))]],
-      relFiltros(eEstado, true))+
-    relLegenda('ea')+
-    '<section class="rel-secao"><h2 class="rel-secao-tit">Grupos</h2>'+
-    relLista(lista, 'ea', 'Nenhum grupo corresponde aos filtros.')+'</section>');
-});
-
-/* ---- 2b. Entre anos — pendente de análise CPEx ---- */
-document.getElementById('ec-pdf').addEventListener('click', function(){
-  var lista = ecFiltrados();
-  abrirRelatorio(
-    relCapa('DEA pendente de análise CPEx atravessando a virada do ano',
-      'Protocolos do mesmo nome, Prec-cp e Nr BI que atravessam a virada do ano, qualquer que seja o '+
-      'valor, sem pagamento e com ao menos um protocolo ainda em curso no fluxo do CPEx — o crédito '+
-      'ainda pode sair.',
-      [['Grupos no relatório', num(lista.length)],
-       ['Protocolos', num(lista.reduce(function(a,g){ return a+g.qtd; }, 0))],
-       ['Grupos no recorte', num(V.EC.length)],
+       ['Grupos no recorte', num(V.GA.length)],
        ['Valor sem pagamento', brl(valorVivo(lista))]],
-      relFiltros(ecEstado, true))+
-    relLegenda('eacpex')+
+      relFiltros(gaEstado, true))+
+    relLegenda('analise')+
     '<section class="rel-secao"><h2 class="rel-secao-tit">Grupos</h2>'+
-    relLista(lista, 'eacpex', 'Nenhum grupo corresponde aos filtros.')+'</section>');
+    relLista(lista, 'analise', 'Nenhum grupo corresponde aos filtros.')+'</section>');
 });
 
 /* ---- 3. Pago em outro ano ---- */
@@ -3732,8 +3663,7 @@ function aplicarSegmento(){
   pintaRP();
   pintaGrupos();
   pintaCP();
-  pintaEA();
-  pintaEC();
+  pintaGA();
   pintaPF();
   renderDiff();
   pintaHist();
