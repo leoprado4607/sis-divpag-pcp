@@ -158,6 +158,13 @@ caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
   nome da OM (obrigatório, até 60 caracteres), gravado no campo `om` do
   registro e mostrado no cartão, no aviso e no PDF; a busca da aba também
   procura por ele. Registros antigos sem `om` continuam válidos.
+- **Um cartão por pessoa** (30/11/2026, pedido do usuário): em "Aguardando OM"
+  os grupos devolvidos de **mesmo nome e Prec-cp** (qualquer Nr BI ou ano)
+  ficam num só cartão (`juntarPorPessoa()`), com os protocolos em ordem de
+  data, os Nr BI listados e uma linha de aviso por devolução. Cada devolução
+  continua sendo um registro próprio: há um "Desfazer devolução (protocolos)"
+  por registro. "Enviar para resolvidos" no cartão leva todos os protocolos
+  dele num registro só. Ordem dos cartões: devolução mais recente primeiro.
 - **Pedido sem resposta:** a ferramenta (`DeaDashboard.tsx`) responde
   `dea-pedido-aberto` ao receber um pedido do painel. Se a resposta não vier em
   2 s, o painel avisa que a página da ferramenta está desatualizada (aberta

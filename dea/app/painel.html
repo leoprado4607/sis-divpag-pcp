@@ -1122,6 +1122,57 @@ function devolvidoOM(g){
 function protosDevolvidos(g){
   return g._protos.filter(function(p){ return DEV_PROTO[p]; });
 }
+// Registros de devolução de um cartão (um cartão de "Aguardando OM" pode juntar
+// várias devoluções da mesma pessoa), do mais recente para o mais antigo.
+function regsDevolucao(g){
+  var vistos = {}, out = [];
+  g._protos.forEach(function(p){
+    var r = DEV_PROTO[p];
+    if(r && !vistos[r.id]){ vistos[r.id] = 1; out.push(r); }
+  });
+  return out.sort(function(a,b){ return a.em < b.em ? 1 : a.em > b.em ? -1 : 0; });
+}
+/* "Aguardando OM" junta no mesmo cartão os grupos de mesmo nome e Prec-cp
+   (30/11/2026, pedido do usuário), qualquer que seja o Nr BI ou o ano. Só a
+   exibição muda: cada devolução continua sendo um registro próprio, desfeito
+   à parte. */
+function juntarPorPessoa(lista){
+  var ordem = [], porChave = {};
+  lista.forEach(function(g){
+    var k = chavePessoa(g.nomes[0] || g.nome, g.prec_cp);
+    if(!porChave[k]){ porChave[k] = []; ordem.push(k); }
+    porChave[k].push(g);
+  });
+  return ordem.map(function(k){
+    var partes = porChave[k];
+    if(partes.length === 1) return partes[0];
+    var itens = [];
+    partes.forEach(function(g){ itens = itens.concat(g.itens); });
+    itens.sort(function(a,b){ return a.data_ord < b.data_ord ? -1 : a.data_ord > b.data_ord ? 1 : 0; });
+    function unicos(l){ return l.filter(function(x,i){ return x && l.indexOf(x) === i; }); }
+    var anos = unicos(itens.map(function(p){ return p.ano; })).sort();
+    var nomes = unicos([].concat.apply([], partes.map(function(g){ return g.nomes; })));
+    var sem = itens.filter(function(p){ return !p.tem_acomp; }).length;
+    var mesAbrev = function(d){ return d ? MESES[+d.slice(4,6) - 1].slice(0,3) + '/' + d.slice(0,4) : '?'; };
+    var d0 = itens[0].data_ord, d1 = itens[itens.length - 1].data_ord;
+    var g0 = partes[0];
+    return {
+      id: 'P' + partes.map(function(g){ return g.id; }).join('+'),
+      prec_cp: g0.prec_cp, segmento: g0.segmento, ano: anos[0],
+      anos: anos.length > 1 ? anos : null, anos_txt: anos.join(' / '),
+      intervalo: mesAbrev(d0) + ' → ' + mesAbrev(d1),
+      meses: d0 && d1 ? (+d1.slice(0,4) - +d0.slice(0,4)) * 12 + (+d1.slice(4,6) - +d0.slice(4,6)) + 1 : 0,
+      nome: nomes[0], nomes: nomes, itens: itens, qtd: itens.length,
+      _protos: itens.map(function(p){ return String(p.protocolo); }),
+      nr_bi: unicos(partes.map(function(g){ return g.nr_bi || '???'; })).join(', '),
+      valor_total: itens.reduce(function(t,p){ return t + (p.valor||0); }, 0),
+      status: partes.some(function(g){ return g.status === 'risco'; }) ? 'risco' : 'atencao',
+      sem_acomp: sem, incerto: sem > 0, pagos_pessoa: [],
+      _busca: semAcento(nomes.join(' ')) + ' ' + g0.prec_cp,
+      _partes: partes
+    };
+  });
+}
 /* ---------- observação do grupo (07/10/2026, pedido do usuário) ----------
    Botão "Obs" no grupo aberto das abas de grupos sem pagamento: texto livre do
    administrador, até 150 caracteres, sem data nem autor na tela. Lista
@@ -1463,10 +1514,10 @@ function recortar(){
   // (30/11/2026, pedido do usuário); exibidos em blocos de mês/ano.
   [V.G, V.GC, V.GA].forEach(function(l){ l.sort(porDataGrupo); });
   // "Aguardando OM" (30/11/2026): devolvidos à OM, fora das demais abas de grupos.
-  V.OM = semPago.filter(function(g){
+  V.OM = juntarPorPessoa(semPago.filter(function(g){
     return porSeg(g) && g.itens.length > 0 && naoPago(g) && !resolvidoManual(g) && devolvidoOM(g);
-  }).sort(function(a,b){
-    var ra = DEV_PROTO[a._protos[0]].em, rb = DEV_PROTO[b._protos[0]].em;
+  })).sort(function(a,b){
+    var ra = regsDevolucao(a)[0].em, rb = regsDevolucao(b)[0].em;
     return ra < rb ? 1 : ra > rb ? -1 : 0;
   });
   V.RP = GRUPOS_COM_PAGO.filter(function(g){ return porSeg(g) && g._conferir.length; })
@@ -1704,9 +1755,12 @@ function desenharGrupos(lista, pref, modo){
         'a conferir: '+esc(g._conferir.join(', '))+'</span>');
     } else if(modo === 'om'){
       cls = 'atencao'; verd = 'Aguardando OM';
-      var regOM = DEV_PROTO[g._protos[0]];
+      var regsOM = regsDevolucao(g);
+      var omsOM = regsOM.map(function(r){ return r.om; }).filter(function(x,i,l){ return x && l.indexOf(x) === i; });
       cont.push('<span class="selo-om" title="Devolvido à OM de origem pelo administrador">'+
-        (regOM.om ? esc(regOM.om)+' · ' : '')+'devolvido em '+esc(dataHoraBR(regOM.em).slice(0,10))+'</span>');
+        (omsOM.length ? esc(omsOM.join(', '))+' · ' : '')+
+        (regsOM.length > 1 ? num(regsOM.length)+' devoluções · última em ' : 'devolvido em ')+
+        esc(dataHoraBR(regsOM[0].em).slice(0,10))+'</span>');
     } else if(modo === 'cpex' || modo === 'analise'){
       cls = 'atencao'; verd = 'Em análise';
       if(g._pagoDe){
@@ -1778,7 +1832,7 @@ function desenharGrupos(lista, pref, modo){
           b.addEventListener('click', function(){ pedirDevolver(g, modo); });
         });
         corpo.querySelectorAll('[data-desfazer-om]').forEach(function(b){
-          b.addEventListener('click', function(){ pedirDesfazerOM(g); });
+          b.addEventListener('click', function(){ pedirDesfazerOM(regsDevolucao(g)[+b.dataset.desfazerOm || 0]); });
         });
         ligarObs(corpo, g);
       }
@@ -1930,9 +1984,12 @@ function corpoGrupo(g, modo){
 
   var avisoPessoa = '';
   if(modo === 'om'){
-    var regDev = DEV_PROTO[g._protos[0]];
-    avisoPessoa = '<div class="aviso-om"><b>Devolvido à OM'+(regDev.om ? ' '+esc(regDev.om) : '')+
-      '</b> pelo administrador em '+esc(dataHoraBR(regDev.em))+': '+esc(regDev.motivo)+'.</div>';
+    var regsDev = regsDevolucao(g);
+    avisoPessoa = '<div class="aviso-om">'+regsDev.map(function(r, i){
+      return (i ? '<br>' : '')+'<b>Devolvido à OM'+(r.om ? ' '+esc(r.om) : '')+'</b> pelo administrador em '+
+        esc(dataHoraBR(r.em))+': '+esc(r.motivo)+'.'+
+        (regsDev.length > 1 ? ' <span class="mono">Protocolos '+esc((r.protocolos||[]).join(', '))+'.</span>' : '');
+    }).join('')+'</div>';
   } else if(mant){
     var reg = PEN_PROTO[g._protos[0]];
     avisoPessoa = '<div class="aviso-mantido"><b>Mantido pendente pelo administrador</b> em '+esc(dataHoraBR(reg.em))+
@@ -1983,9 +2040,13 @@ function corpoGrupo(g, modo){
   // (09/10/2026, pedido do usuário).
   // "Devolver para OM" só em "DEA encerrado sem pagamento" (30/11/2026); na aba
   // "Aguardando OM" o grupo pode ir para resolvidos ou ter a devolução desfeita.
+  var regsAcao = modo === 'om' ? regsDevolucao(g) : [];
   var acoes = (ADMIN && modo === 'om')
     ? '<div class="acoes-admin"><button class="btn secundario" type="button" data-resolver>Enviar para resolvidos</button>'+
-      '<button class="btn secundario" type="button" data-desfazer-om>Desfazer devolução</button>'+
+      regsAcao.map(function(r, i){
+        return '<button class="btn secundario" type="button" data-desfazer-om="'+i+'">Desfazer devolução'+
+          (regsAcao.length > 1 ? ' ('+esc((r.protocolos||[]).join(', '))+')' : '')+'</button>';
+      }).join('')+
       '<span class="dica">"Desfazer devolução" devolve o grupo a "DEA encerrado sem pagamento" (ou à aba de pendência '+
       'correspondente). Os dois pedem confirmação.</span></div>'
     : (ADMIN && modo !== 'pf' && !rp)
@@ -2071,8 +2132,7 @@ function pedirManter(g, modo, protos){
 function pedirDevolver(g, modo){
   avisarPai({tipo:'dea-devolver-om', grupo: dadosPedido(g, modo, null)});
 }
-function pedirDesfazerOM(g){
-  var r = DEV_PROTO[g._protos[0]];
+function pedirDesfazerOM(r){
   if(!r) return;
   avisarPai({tipo:'dea-desfazer-devolvido', registro:{
     id: r.id, nome: r.nome, prec_cp: r.prec_cp, ano: r.ano, protocolos: r.protocolos
@@ -2108,8 +2168,8 @@ function omFiltrados(){
   var sem = {ano:omEstado.ano, busca:'', protocolo:omEstado.protocolo};
   return filtrarGrupos(V.OM, sem).filter(function(g){
     if(!b) return true;
-    var r = DEV_PROTO[g._protos[0]];
-    return g._busca.indexOf(b) !== -1 || semAcento(r && r.om).indexOf(b) !== -1;
+    return g._busca.indexOf(b) !== -1 ||
+      regsDevolucao(g).some(function(r){ return semAcento(r.om).indexOf(b) !== -1; });
   });
 }
 function pintaOM(){
@@ -2989,9 +3049,12 @@ function relGrupo(g, modo){
     return q.protocolo+' ('+q.valor_fmt+')';
   }).join('; '))+'</span>');
   if(modo === 'om'){
-    var rOM = DEV_PROTO[g._protos[0]];
-    cont.push('<span class="selo-om">'+(rOM.om ? 'OM '+esc(rOM.om)+' · ' : '')+'devolvido em '+
-      esc(dataHoraBR(rOM.em))+': '+esc(rOM.motivo)+'</span>');
+    var regsRel = regsDevolucao(g);
+    regsRel.forEach(function(rOM){
+      cont.push('<span class="selo-om">'+(rOM.om ? 'OM '+esc(rOM.om)+' · ' : '')+'devolvido em '+
+        esc(dataHoraBR(rOM.em))+': '+esc(rOM.motivo)+
+        (regsRel.length > 1 ? ' (protocolos '+esc((rOM.protocolos||[]).join(', '))+')' : '')+'</span>');
+    });
   }
   var nvRel = mant ? novosDoGrupo(g._protos) : [];
   if(nvRel.length) cont.push('<span class="selo-aviso">protocolo novo no grupo: '+esc(nvRel.map(function(q){
