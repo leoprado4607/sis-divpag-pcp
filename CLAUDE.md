@@ -69,7 +69,7 @@ Pacote portado em [dea/](dea/) — leia [dea/LEIA-PRIMEIRO.md](dea/LEIA-PRIMEIRO
 
 ## Banco de dados (Supabase)
 
-**Plano Free, sujeito a pausa** após ~7 dias sem uso (em nov/2026 isso derrubou a Consulta DEA e o Cálculo de DEA; a retomada ficou bloqueada por fatura do Supabase, cobrada via Vercel Marketplace, com pagamento recusado). A Action [supabase-manter-ativo.yml](.github/workflows/supabase-manter-ativo.yml) (seg e qui) faz uma consulta em cada projeto — este e o `painel-ea` — e guarda um backup **criptografado** (repo público) de `estado/` e `manual/` do bucket `dea-privado` como artefato por 90 dias (`supabase_sync.py backup`). Se ela falhar, provavelmente um projeto pausou.
+**Plano Free, sujeito a pausa** após ~7 dias sem uso (em nov/2026 isso derrubou a Consulta DEA e o Cálculo de DEA; a retomada ficou bloqueada por fatura do Supabase, cobrada via Vercel Marketplace, com pagamento recusado). A Action [supabase-manter-ativo.yml](.github/workflows/supabase-manter-ativo.yml) (seg e qui) faz uma consulta em cada projeto — este e o `painel-ea` — e guarda um backup **criptografado** (repo público) de `estado/` e `manual/` do bucket `dea-privado` como artefato por 90 dias (`supabase_sync.py backup`); o job `backup-painel-ea` faz o mesmo com o banco do painel-ea (`pg_dump` de `public` e `auth`, pela string do Session pooler) e o bucket `documentos` (`scripts/supabase_storage_backup.py`), com a mesma senha. Se ela falhar, provavelmente um projeto pausou.
 
 Schema atual: [andrecito_schema.sql](andrecito_schema.sql)
 

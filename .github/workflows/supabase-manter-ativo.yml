@@ -11,14 +11,23 @@
 #      workflow → "Artifacts". Para abrir:
 #         gpg --decrypt dea-backup-AAAA-MM-DD.tar.gz.gpg | tar xz
 #      (pede a senha DEA_BACKUP_SENHA).
-#   3. Reativa este próprio workflow: o GitHub desliga agendamentos de repositório
+#   3. Backup do painel-ea (job backup-painel-ea): pg_dump dos schemas public e
+#      auth (usuários do login por CPF) + arquivos do bucket "documentos", também
+#      criptografado, artefato "painel-ea-backup" (90 dias). Para abrir:
+#         gpg --decrypt painel-ea-backup-AAAA-MM-DD.tar.gz.gpg | tar xz
+#      e restaurar o banco com pg_restore (formato custom, -Fc).
+#   4. Reativa este próprio workflow: o GitHub desliga agendamentos de repositório
 #      público após 60 dias sem commits.
 #
 # Secrets do repositório (Settings → Secrets and variables → Actions):
 #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   já existem (dea-atualizar.yml)
 #   PAINEL_EA_SUPABASE_URL                    https://brwvgjxdmldlqlduspbq.supabase.co
 #   PAINEL_EA_SUPABASE_ANON_KEY               anon key do painel-ea
-#   DEA_BACKUP_SENHA                          senha longa para criptografar o backup
+#   DEA_BACKUP_SENHA                          senha longa para criptografar os backups
+#   PAINEL_EA_DB_URL                          string "Session pooler" do painel-ea
+#                                             (Supabase → Connect; o runner do GitHub
+#                                             não tem IPv6, a conexão direta não serve)
+#   PAINEL_EA_SUPABASE_SERVICE_ROLE_KEY       service_role do painel-ea (storage)
 name: Supabase — manter ativo e backup DEA
 
 on:
@@ -94,3 +103,51 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-manter-ativo.yml/enable" || true
+
+  backup-painel-ea:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PAINEL_EA_DB_URL: ${{ secrets.PAINEL_EA_DB_URL }}
+      SUPABASE_URL: ${{ secrets.PAINEL_EA_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PAINEL_EA_SUPABASE_SERVICE_ROLE_KEY }}
+      DEA_BACKUP_SENHA: ${{ secrets.DEA_BACKUP_SENHA }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conferir secrets
+        run: |
+          falta=""
+          for v in PAINEL_EA_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY DEA_BACKUP_SENHA; do
+            test -n "${!v}" || falta="$falta $v"
+          done
+          test -z "$falta" || { echo "::error::Secrets ausentes (painel-ea):$falta"; exit 1; }
+
+      - name: Cliente PostgreSQL recente
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-18 >/dev/null
+          /usr/lib/postgresql/18/bin/pg_dump --version
+
+      - name: Backup do banco e do storage
+        run: |
+          umask 077
+          dir=$(mktemp -d)
+          mkdir -p "$dir/painel-ea"
+          /usr/lib/postgresql/18/bin/pg_dump "$PAINEL_EA_DB_URL" -Fc --no-owner --no-privileges             -n public -n auth -f "$dir/painel-ea/banco.dump"
+          ls -l "$dir/painel-ea/banco.dump"
+          python scripts/supabase_storage_backup.py documentos "$dir/painel-ea/storage-documentos"
+          arq="painel-ea-backup-$(TZ=America/Sao_Paulo date +%F).tar.gz.gpg"
+          tar -C "$dir" -czf - painel-ea             | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256                   --passphrase-fd 3 -o "$RUNNER_TEMP/$arq" 3<<<"$DEA_BACKUP_SENHA"
+          rm -rf "$dir"
+          echo "ARQ=$RUNNER_TEMP/$arq" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/$arq"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: painel-ea-backup
+          path: ${{ env.ARQ }}
+          retention-days: 90
+          if-no-files-found: error
