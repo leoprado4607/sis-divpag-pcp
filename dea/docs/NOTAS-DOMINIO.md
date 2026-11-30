@@ -135,6 +135,34 @@ sobre a divisão acima e sobre a seção "Aba Entre anos" mais abaixo:
   (o Histórico ainda mostra a contagem "entre anos" do pipeline). Testado com
   planilha sintética; **não foi medido contra os dados reais**.
 
+**Aba "Aguardando OM" (pedido do usuário, 30/11/2026).** Alguns processos de
+"DEA encerrado sem pagamento" são devolvidos à OM de origem. O administrador
+clica em **"Devolver para OM"** (ao lado de "Enviar para resolvidos", só nos
+cartões de "DEA encerrado sem pagamento"), informa o motivo (mínimo de 5
+caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
+
+- Lista manual `manual/devolvidos.json` no bucket privado (mesmo formato dos
+  resolvidos; em dev, `devolvidos-manuais.json` ao lado do `dados.js` local),
+  anexada como `window.DEA_DEVOLVIDOS`. Ações `devolver-om` e
+  `desfazer-devolvido` no `/api/dea` (só sessão admin); entra no backup da
+  Action manter-ativo (`MANUAIS` do `supabase_sync.py`).
+- Como nos resolvidos, o grupo fica em "Aguardando OM" enquanto **todos** os
+  seus protocolos estão num registro (`devolvidoOM()`). Se a OM lançar um
+  protocolo novo no mesmo grupo, ele volta à aba de pendência correspondente
+  com o selo **"devolvido à OM: &lt;protocolos&gt;"**.
+- Na aba "Aguardando OM": aviso com data e motivo, "Enviar para resolvidos"
+  (o resolvido prevalece), **"Desfazer devolução"**, "Obs", filtros e PDF.
+  Mais recentes primeiro (data da devolução). Sem "Manter pendente" por linha.
+- Não toca nas demais listas manuais.
+
+**Ordem por data e blocos de mês/ano (pedido do usuário, 30/11/2026).** Em
+"DEA encerrado sem pagamento", "Aguardando homologação OD CPEx" e "DEA
+aguardando análise" os grupos vêm do **mais antigo para o mais novo**, pela data
+do protocolo **mais recente** do grupo (a última tentativa; em "aguardando
+análise", a do protocolo que espera), divididos em blocos "mês de ano" com a
+contagem de grupos. Sem data: bloco "Sem data", no fim. Vale para a tela e
+para o PDF (`porDataGrupo()`, `MODOS_MES`).
+
 **Protocolo em "Homologados para lançamento" sai do grupo (pedido do usuário,
 14/10/2026).** O protocolo que está na lista `HOMOL` da aba "Homologados para
 lançamento" (inclusive os de mês da folha já registrado) já foi analisado e segue

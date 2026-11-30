@@ -51,6 +51,9 @@ export const DEA_SIPPES_PATH = 'manual/sippes.json';
 // Observações livres do administrador sobre um grupo (botão "Obs", 07/10/2026),
 // até 150 caracteres; o texto fica no campo "motivo" do registro.
 export const DEA_OBS_PATH = 'manual/observacoes.json';
+// Grupos de "DEA encerrado sem pagamento" devolvidos à OM de origem (botão
+// "Devolver para OM", 30/11/2026). Vão para a aba "Aguardando OM".
+export const DEA_DEVOLVIDOS_PATH = 'manual/devolvidos.json';
 const OBS_MAX = 150;
 
 const COOKIE = 'dea_sessao';
@@ -260,13 +263,14 @@ interface ArquivoResolvidos {
 
 // As duas listas manuais têm o mesmo formato; muda o arquivo e a chave da lista
 // ("resolvidos" / "pendentes"), para o resolvidos.json continuar idêntico.
-type TipoManual = 'resolvidos' | 'pendentes' | 'lancados' | 'sippes' | 'observacoes';
+type TipoManual = 'resolvidos' | 'pendentes' | 'lancados' | 'sippes' | 'observacoes' | 'devolvidos';
 const MANUAL: Record<TipoManual, { path: string; local: string }> = {
   resolvidos: { path: DEA_RESOLVIDOS_PATH, local: 'resolvidos-manuais.json' },
   pendentes: { path: DEA_PENDENTES_PATH, local: 'pendentes-manuais.json' },
   lancados: { path: DEA_LANCADOS_PATH, local: 'lancados-manuais.json' },
   sippes: { path: DEA_SIPPES_PATH, local: 'sippes-manuais.json' },
   observacoes: { path: DEA_OBS_PATH, local: 'observacoes-manuais.json' },
+  devolvidos: { path: DEA_DEVOLVIDOS_PATH, local: 'devolvidos-manuais.json' },
 };
 
 function storageCfg(): { url: string; key: string } | null {
@@ -346,11 +350,11 @@ function idGrupo(protocolos: string[]): string {
 // Anexa as listas (só o necessário para exibir) e o papel ao dados.js entregue.
 function anexarAoDados(
   dados: Buffer, res: ArquivoResolvidos | null, pen: ArquivoResolvidos | null, lan: ArquivoResolvidos | null,
-  sip: ArquivoResolvidos | null, obs: ArquivoResolvidos | null, admin: boolean,
+  sip: ArquivoResolvidos | null, obs: ArquivoResolvidos | null, dev: ArquivoResolvidos | null, admin: boolean,
 ): Buffer {
   // "<" escapado: o conteúdo vem de texto digitado (motivo, nome).
   const json = (arq: ArquivoResolvidos | null) => JSON.stringify(arq ? arq.resolvidos : null).replace(/</g, '\\u003c');
-  const js = `\nwindow.DEA_RESOLVIDOS=${json(res)};window.DEA_PENDENTES=${json(pen)};window.DEA_LANCADOS=${json(lan)};window.DEA_SIPPES=${json(sip)};window.DEA_OBS=${json(obs)};window.DEA_ADMIN=${admin};\n`;
+  const js = `\nwindow.DEA_RESOLVIDOS=${json(res)};window.DEA_PENDENTES=${json(pen)};window.DEA_LANCADOS=${json(lan)};window.DEA_SIPPES=${json(sip)};window.DEA_OBS=${json(obs)};window.DEA_DEVOLVIDOS=${json(dev)};window.DEA_ADMIN=${admin};\n`;
   return Buffer.concat([dados, Buffer.from(js, 'utf8')]);
 }
 
@@ -435,6 +439,8 @@ async function statusAtualizacao(cfg: GithubCfg) {
 //   POST /api/dea  {acao: 'desfazer-pendente', id, motivo?}  (só admin)
 //   POST /api/dea  {acao: 'registrar-lancamento', mes_folha, motivo?, grupo} (só admin)
 //   POST /api/dea  {acao: 'desfazer-lancamento', id, motivo?} (só admin)
+//   POST /api/dea  {acao: 'devolver-om', motivo, grupo}    (só admin)
+//   POST /api/dea  {acao: 'desfazer-devolvido', id, motivo?} (só admin)
 //   POST /api/dea  {acao: 'salvar-obs', protocolos, texto}   (só admin; texto vazio apaga)
 // ---------------------------------------------------------------------------
 export async function handleDea(req: any, res: any): Promise<void> {
@@ -472,16 +478,16 @@ export async function handleDea(req: any, res: any): Promise<void> {
       if (!sessaoValida(req)) {
         return send(res, 401, '/* acesso restrito */', { 'Content-Type': 'application/javascript; charset=utf-8', ...HEADERS_PRIVADOS });
       }
-      const [dados, resolvidos, pendentes, lancados, sippes, observacoes] = await Promise.all([
+      const [dados, resolvidos, pendentes, lancados, sippes, observacoes, devolvidos] = await Promise.all([
         lerDadosJs(), lerManual('resolvidos').catch(() => null), lerManual('pendentes').catch(() => null),
         lerManual('lancados').catch(() => null), lerManual('sippes').catch(() => null),
-        lerManual('observacoes').catch(() => null),
+        lerManual('observacoes').catch(() => null), lerManual('devolvidos').catch(() => null),
       ]);
       if (!dados) {
         // Sem corpo JS: o painel mostra o próprio aviso de "dados indisponíveis".
         return send(res, 503, '/* dados indisponíveis */', { 'Content-Type': 'application/javascript; charset=utf-8', ...HEADERS_PRIVADOS });
       }
-      const corpo = anexarAoDados(dados, resolvidos, pendentes, lancados, sippes, observacoes, papelDaSessao(req) === 'admin');
+      const corpo = anexarAoDados(dados, resolvidos, pendentes, lancados, sippes, observacoes, devolvidos, papelDaSessao(req) === 'admin');
       return send(res, 200, corpo, { 'Content-Type': 'application/javascript; charset=utf-8', ...HEADERS_PRIVADOS });
     }
 
@@ -616,11 +622,13 @@ export async function handleDea(req: any, res: any): Promise<void> {
         'desfazer-pendente': { tipo: 'pendentes', marcar: false },
         'registrar-lancamento': { tipo: 'lancados', marcar: true },
         'desfazer-lancamento': { tipo: 'lancados', marcar: false },
+        'devolver-om': { tipo: 'devolvidos', marcar: true },
+        'desfazer-devolvido': { tipo: 'devolvidos', marcar: false },
       };
       const acaoManual = ACOES_MANUAIS[String(body?.acao || '')];
       if (acaoManual) {
         const { tipo, marcar } = acaoManual;
-        const nomeLista = { resolvidos: 'resolvidos', pendentes: 'mantidos pendentes', lancados: 'lançamentos registrados', sippes: 'lançados no SIPPES', observacoes: 'observações' }[tipo];
+        const nomeLista = { resolvidos: 'resolvidos', pendentes: 'mantidos pendentes', lancados: 'lançamentos registrados', sippes: 'lançados no SIPPES', observacoes: 'observações', devolvidos: 'devolvidos à OM' }[tipo];
         // Basta a sessão de administrador (login com DEA_ADMIN_PASSWORD): desde
         // 07/10/2026 a senha não é redigitada a cada ação.
         if (papelDaSessao(req) !== 'admin') {
@@ -665,7 +673,7 @@ export async function handleDea(req: any, res: any): Promise<void> {
               return sendJson(res, 409, { error: `Protocolo(s) ${naOutra.join(', ')} já consta(m) em "Resolvidos manualmente". Desfaça lá antes.` });
             }
           }
-          // Nem em dois registros da mesma lista de mantidos ou de lançados.
+          // Nem em dois registros da mesma lista de mantidos, lançados ou devolvidos.
           if (tipo !== 'resolvidos') {
             const ja = protocolos.filter((p) => arq.resolvidos.some((x) => (x.protocolos || []).includes(p)));
             if (ja.length) return sendJson(res, 409, { error: `Protocolo(s) ${ja.join(', ')} já consta(m) nos ${nomeLista}.` });

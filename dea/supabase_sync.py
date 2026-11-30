@@ -166,7 +166,8 @@ def cmd_semear(a):
     enviar_tudo(dados, estado)
 
 
-MANUAIS = ["resolvidos.json", "pendentes.json", "lancados.json", "sippes.json", "observacoes.json"]
+MANUAIS = ["resolvidos.json", "pendentes.json", "lancados.json", "sippes.json", "observacoes.json",
+           "devolvidos.json"]
 
 
 def cmd_backup(a):

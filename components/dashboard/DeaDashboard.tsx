@@ -44,8 +44,8 @@ interface GrupoResolver {
 }
 interface RegistroDesfazer { id: string; nome: string; prec_cp: string; ano: string; protocolos: string[] }
 type PedidoResolvido =
-  | { tipo: 'resolver' | 'manter' | 'lancar' | 'sippes'; grupo: GrupoResolver }
-  | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento'; registro: RegistroDesfazer };
+  | { tipo: 'resolver' | 'manter' | 'lancar' | 'sippes' | 'devolver'; grupo: GrupoResolver }
+  | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'; registro: RegistroDesfazer };
 
 // Textos e ação do /api/dea de cada pedido.
 const PEDIDOS = {
@@ -56,17 +56,20 @@ const PEDIDOS = {
   lancar: { titulo: 'Registrar mês da folha', botao: 'Registrar', acao: 'registrar-lancamento' },
   sippes: { titulo: 'Lançado no SIPPES', botao: 'Registrar', acao: 'registrar-sippes' },
   'desfazer-lancamento': { titulo: 'Desfazer lançamento registrado', botao: 'Desfazer', acao: 'desfazer-lancamento' },
+  devolver: { titulo: 'Devolver para OM', botao: 'Devolver para OM', acao: 'devolver-om' },
+  'desfazer-devolvido': { titulo: 'Desfazer devolução à OM', botao: 'Desfazer', acao: 'desfazer-devolvido' },
 } as const;
 
-const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'sippes'> = {
+const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'sippes' | 'devolver'> = {
   'dea-resolver': 'resolver', 'dea-manter-pendente': 'manter', 'dea-lancar': 'lancar', 'dea-sippes': 'sippes',
+  'dea-devolver-om': 'devolver',
 };
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const OBS_MAX = 150;
 const OPERADOR_MAX = 15;
-const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento'> = {
+const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'> = {
   'dea-desfazer-resolvido': 'desfazer', 'dea-desfazer-pendente': 'desfazer-pendente',
-  'dea-desfazer-lancamento': 'desfazer-lancamento',
+  'dea-desfazer-lancamento': 'desfazer-lancamento', 'dea-desfazer-devolvido': 'desfazer-devolvido',
 };
 
 // Mês anterior ao atual, "AAAA-MM": a folha costuma ser a do mês que passou.
@@ -202,7 +205,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
 
   const confirmarPedido = async () => {
     if (!pedido || enviandoAcao) return;
-    const marcar = pedido.tipo === 'resolver' || pedido.tipo === 'manter';
+    const marcar = pedido.tipo === 'resolver' || pedido.tipo === 'manter' || pedido.tipo === 'devolver';
     if (marcar && motivo.trim().length < 5) { setErroAcao('Informe o motivo (mínimo de 5 caracteres).'); return; }
     if (pedido.tipo === 'lancar' && !MES_RE.test(mesFolha)) { setErroAcao('Informe o mês da folha.'); return; }
     if (pedido.tipo === 'sippes') {
@@ -475,6 +478,8 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                   ? `Protocolos ${pedido.registro.protocolos.join(', ')} voltarão a aparecer nas abas de grupos.`
                   : pedido.tipo === 'desfazer-lancamento'
                     ? `Protocolos ${pedido.registro.protocolos.join(', ')} voltarão a "Homologados para lançamento".`
+                  : pedido.tipo === 'desfazer-devolvido'
+                    ? `Protocolos ${pedido.registro.protocolos.join(', ')} saem de "Aguardando OM" e voltam para a aba de grupos correspondente.`
                     : `Protocolos ${pedido.registro.protocolos.join(', ')} perdem o selo "pendente confirmado"; o rejeitado de grupo pago volta para "Rejeitado em grupo pago".`}
               </p>
             )}
@@ -482,6 +487,12 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
               <p className="mt-3 text-xs text-army-green/75">
                 Confirma que é pendência própria, sem relação com outro protocolo pago. Ele segue nas abas de pendência com o selo
                 "pendente confirmado" e sem o aviso de pago em outro BI.
+              </p>
+            )}
+            {pedido.tipo === 'devolver' && (
+              <p className="mt-3 text-xs text-army-green/75">
+                O processo foi devolvido à OM de origem. O grupo sai de "DEA encerrado sem pagamento" e fica em "Aguardando OM";
+                se a OM lançar um protocolo novo no mesmo grupo, ele volta às abas de pendência. Pode ser desfeito na própria aba.
               </p>
             )}
             {pedido.tipo === 'lancar' && (
@@ -546,7 +557,8 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
               rows={pedido.tipo === 'lancar' ? 2 : 3}
               autoFocus={pedido.tipo !== 'lancar'}
               placeholder={pedido.tipo === 'resolver' ? 'ex.: crédito pago no protocolo 123456, em outro Nr BI'
-                : pedido.tipo === 'manter' ? 'ex.: dívida diferente da paga no protocolo 123456; aguardando novo protocolo' : ''}
+                : pedido.tipo === 'manter' ? 'ex.: dívida diferente da paga no protocolo 123456; aguardando novo protocolo'
+                : pedido.tipo === 'devolver' ? 'ex.: devolvido à OM pelo DIEx nº 123, para correção da documentação' : ''}
               className="mt-1 w-full border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
             />
             </>)}
