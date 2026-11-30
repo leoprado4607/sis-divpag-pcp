@@ -154,6 +154,16 @@ caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
   (o resolvido prevalece), **"Desfazer devolução"**, "Obs", filtros e PDF.
   Mais recentes primeiro (data da devolução). Sem "Manter pendente" por linha.
 - Não toca nas demais listas manuais.
+- **Nome da OM** (30/11/2026, pedido do usuário): a tela de devolução pede o
+  nome da OM (obrigatório, até 60 caracteres), gravado no campo `om` do
+  registro e mostrado no cartão, no aviso e no PDF; a busca da aba também
+  procura por ele. Registros antigos sem `om` continuam válidos.
+- **Pedido sem resposta:** a ferramenta (`DeaDashboard.tsx`) responde
+  `dea-pedido-aberto` ao receber um pedido do painel. Se a resposta não vier em
+  2 s, o painel avisa que a página da ferramenta está desatualizada (aberta
+  antes de uma publicação, ela ignora pedidos novos em silêncio) e pede Ctrl+F5.
+  Foi a hipótese mais provável para "o botão não funciona" logo depois da
+  publicação: os logs não mostraram nenhum pedido chegando ao servidor.
 
 **Ordem por data e blocos de mês/ano (pedido do usuário, 30/11/2026).** Em
 "DEA encerrado sem pagamento", "Aguardando homologação OD CPEx" e "DEA

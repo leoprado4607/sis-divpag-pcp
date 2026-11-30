@@ -67,6 +67,7 @@ const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'sippes' | 
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const OBS_MAX = 150;
 const OPERADOR_MAX = 15;
+const OM_MAX = 60;
 const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'> = {
   'dea-desfazer-resolvido': 'desfazer', 'dea-desfazer-pendente': 'desfazer-pendente',
   'dea-desfazer-lancamento': 'desfazer-lancamento', 'dea-desfazer-devolvido': 'desfazer-devolvido',
@@ -164,6 +165,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
   const [motivo, setMotivo] = useState('');
   const [mesFolha, setMesFolha] = useState('');
   const [operador, setOperador] = useState('');
+  const [om, setOm] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [enviandoAcao, setEnviandoAcao] = useState(false);
 
@@ -174,8 +176,11 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
       if (e.data?.tipo === 'dea-obs') { salvarObs(e.data, e.source as Window); return; }
       const p = lerPedido(e.data);
       if (!p) return;
+      // Confirma ao painel que a tela abriu (senão ele avisa que a página está desatualizada).
+      (e.source as Window).postMessage({ tipo: 'dea-pedido-aberto' }, window.location.origin);
       setPedido(p);
       setMotivo('');
+      setOm('');
       // Mês da folha e "Lançado no SIPPES" partem do mês de referência já lançado no SIPPES.
       const sip = 'grupo' in p ? p.grupo.sippes : null;
       setMesFolha(sip?.mes_ref || mesAnterior(p.tipo === 'sippes' ? 0 : 1));
@@ -206,6 +211,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
   const confirmarPedido = async () => {
     if (!pedido || enviandoAcao) return;
     const marcar = pedido.tipo === 'resolver' || pedido.tipo === 'manter' || pedido.tipo === 'devolver';
+    if (pedido.tipo === 'devolver' && om.trim().length < 2) { setErroAcao('Informe o nome da OM.'); return; }
     if (marcar && motivo.trim().length < 5) { setErroAcao('Informe o motivo (mínimo de 5 caracteres).'); return; }
     if (pedido.tipo === 'lancar' && !MES_RE.test(mesFolha)) { setErroAcao('Informe o mês da folha.'); return; }
     if (pedido.tipo === 'sippes') {
@@ -219,7 +225,11 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
       const corpo = pedido.tipo === 'sippes'
         ? { acao, grupo: pedido.grupo, mes_ref: mesFolha, operador: operador.trim() }
         : 'grupo' in pedido
-        ? { acao, motivo: motivo.trim(), grupo: pedido.grupo, ...(pedido.tipo === 'lancar' ? { mes_folha: mesFolha } : {}) }
+        ? {
+          acao, motivo: motivo.trim(), grupo: pedido.grupo,
+          ...(pedido.tipo === 'lancar' ? { mes_folha: mesFolha } : {}),
+          ...(pedido.tipo === 'devolver' ? { om: om.trim() } : {}),
+        }
         : { acao, motivo: motivo.trim(), id: pedido.registro.id };
       const r = await postDea(corpo);
       const d = await r.json().catch(() => ({}));
@@ -495,6 +505,23 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                 se a OM lançar um protocolo novo no mesmo grupo, ele volta às abas de pendência. Pode ser desfeito na própria aba.
               </p>
             )}
+            {pedido.tipo === 'devolver' && (
+              <>
+                <label className="block mt-4 text-sm font-semibold text-army-green" htmlFor="dea-om">
+                  Nome da OM
+                </label>
+                <input
+                  id="dea-om"
+                  type="text"
+                  value={om}
+                  maxLength={OM_MAX}
+                  autoFocus
+                  placeholder="ex.: 17º B Inf Mtz"
+                  onChange={(e) => setOm(e.target.value)}
+                  className="mt-1 w-full border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
+                />
+              </>
+            )}
             {pedido.tipo === 'lancar' && (
               <>
                 <p className="mt-3 text-xs text-army-green/75">
@@ -555,7 +582,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
               onChange={(e) => setMotivo(e.target.value)}
               maxLength={500}
               rows={pedido.tipo === 'lancar' ? 2 : 3}
-              autoFocus={pedido.tipo !== 'lancar'}
+              autoFocus={pedido.tipo !== 'lancar' && pedido.tipo !== 'devolver'}
               placeholder={pedido.tipo === 'resolver' ? 'ex.: crédito pago no protocolo 123456, em outro Nr BI'
                 : pedido.tipo === 'manter' ? 'ex.: dívida diferente da paga no protocolo 123456; aguardando novo protocolo'
                 : pedido.tipo === 'devolver' ? 'ex.: devolvido à OM pelo DIEx nº 123, para correção da documentação' : ''}

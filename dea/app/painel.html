@@ -608,8 +608,8 @@ body.modo-relatorio .rodape{display:none !important}
         <select id="om-ano"><option value="">Todos</option></select>
       </div>
       <div class="campo" style="flex:1 1 220px">
-        <label for="om-busca">Nome ou Prec-cp</label>
-        <input id="om-busca" type="search" placeholder="ex.: MARCIO ou 411648310" autocomplete="off">
+        <label for="om-busca">Nome, Prec-cp ou OM</label>
+        <input id="om-busca" type="search" placeholder="ex.: MARCIO, 411648310 ou 17º B Inf" autocomplete="off">
       </div>
       <div class="campo" style="flex:0 1 180px">
         <label for="om-protocolo">Protocolo</label>
@@ -1154,6 +1154,8 @@ var obsPendentes = {}, obsSeq = 0;
 window.addEventListener('message', function(e){
   if(e.source !== window.parent || e.origin !== window.location.origin) return;
   var d = e.data || {};
+  // A ferramenta confirma que abriu a tela de confirmação (30/11/2026).
+  if(d.tipo === 'dea-pedido-aberto'){ clearTimeout(esperaPedido); esperaPedido = null; return; }
   if(d.tipo !== 'dea-obs-resultado' || !obsPendentes[d.pedido]) return;
   var cb = obsPendentes[d.pedido];
   delete obsPendentes[d.pedido];
@@ -1703,8 +1705,8 @@ function desenharGrupos(lista, pref, modo){
     } else if(modo === 'om'){
       cls = 'atencao'; verd = 'Aguardando OM';
       var regOM = DEV_PROTO[g._protos[0]];
-      cont.push('<span class="selo-om" title="Devolvido à OM de origem pelo administrador">devolvido em '+
-        esc(dataHoraBR(regOM.em).slice(0,10))+'</span>');
+      cont.push('<span class="selo-om" title="Devolvido à OM de origem pelo administrador">'+
+        (regOM.om ? esc(regOM.om)+' · ' : '')+'devolvido em '+esc(dataHoraBR(regOM.em).slice(0,10))+'</span>');
     } else if(modo === 'cpex' || modo === 'analise'){
       cls = 'atencao'; verd = 'Em análise';
       if(g._pagoDe){
@@ -1929,8 +1931,8 @@ function corpoGrupo(g, modo){
   var avisoPessoa = '';
   if(modo === 'om'){
     var regDev = DEV_PROTO[g._protos[0]];
-    avisoPessoa = '<div class="aviso-om"><b>Devolvido à OM pelo administrador</b> em '+esc(dataHoraBR(regDev.em))+
-      ': '+esc(regDev.motivo)+'.</div>';
+    avisoPessoa = '<div class="aviso-om"><b>Devolvido à OM'+(regDev.om ? ' '+esc(regDev.om) : '')+
+      '</b> pelo administrador em '+esc(dataHoraBR(regDev.em))+': '+esc(regDev.motivo)+'.</div>';
   } else if(mant){
     var reg = PEN_PROTO[g._protos[0]];
     avisoPessoa = '<div class="aviso-mantido"><b>Mantido pendente pelo administrador</b> em '+esc(dataHoraBR(reg.em))+
@@ -2018,12 +2020,23 @@ var MODOS_OBS = {ano:1, om:1, cpex:1, analise:1};
 var NOME_ABA = {ano:'DEA encerrado sem pagamento', cpex:'Aguardando homologação OD CPEx',
                 analise:'DEA aguardando análise', om:'Aguardando OM',
                 rp:'Rejeitado em grupo pago'};
+// Se a ferramenta não confirmar em 2 s que abriu a tela de confirmação, a página
+// dela está desatualizada (aberta antes de uma publicação) e ignora o pedido:
+// avisa em vez de falhar em silêncio (30/11/2026).
+var esperaPedido = null;
 function avisarPai(msg){
   if(window.parent === window){
     window.alert('Abra o painel pela ferramenta "Exercícios Anteriores" para usar esta ação.');
     return;
   }
   window.parent.postMessage(msg, window.location.origin);
+  if(msg.tipo === 'dea-obs') return;
+  clearTimeout(esperaPedido);
+  esperaPedido = setTimeout(function(){
+    esperaPedido = null;
+    window.alert('A tela de confirmação não abriu: a página da ferramenta está desatualizada. '+
+      'Recarregue a página do navegador (Ctrl+F5), entre de novo e repita a ação.');
+  }, 2000);
 }
 // protos: só parte do grupo (um rejeitado da aba "Rejeitado em grupo pago");
 // sem ele, o grupo inteiro.
@@ -2089,7 +2102,16 @@ document.getElementById('notaOM').innerHTML =
   (ADMIN ? 'Como administrador, você pode <b>desfazer a devolução</b> no próprio grupo.'
          : 'Só o administrador pode devolver ou desfazer.');
 var omEstado = {ano:'', busca:'', protocolo:''};
-function omFiltrados(){ return filtrarGrupos(V.OM, omEstado); }
+// A busca da aba também casa com o nome da OM.
+function omFiltrados(){
+  var b = semAcento(omEstado.busca).trim();
+  var sem = {ano:omEstado.ano, busca:'', protocolo:omEstado.protocolo};
+  return filtrarGrupos(V.OM, sem).filter(function(g){
+    if(!b) return true;
+    var r = DEV_PROTO[g._protos[0]];
+    return g._busca.indexOf(b) !== -1 || semAcento(r && r.om).indexOf(b) !== -1;
+  });
+}
 function pintaOM(){
   if(DEV_FALHOU){
     document.getElementById('om-cont').textContent = '0';
@@ -2968,7 +2990,8 @@ function relGrupo(g, modo){
   }).join('; '))+'</span>');
   if(modo === 'om'){
     var rOM = DEV_PROTO[g._protos[0]];
-    cont.push('<span class="selo-om">devolvido em '+esc(dataHoraBR(rOM.em))+': '+esc(rOM.motivo)+'</span>');
+    cont.push('<span class="selo-om">'+(rOM.om ? 'OM '+esc(rOM.om)+' · ' : '')+'devolvido em '+
+      esc(dataHoraBR(rOM.em))+': '+esc(rOM.motivo)+'</span>');
   }
   var nvRel = mant ? novosDoGrupo(g._protos) : [];
   if(nvRel.length) cont.push('<span class="selo-aviso">protocolo novo no grupo: '+esc(nvRel.map(function(q){

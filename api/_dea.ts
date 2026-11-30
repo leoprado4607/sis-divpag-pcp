@@ -55,6 +55,7 @@ export const DEA_OBS_PATH = 'manual/observacoes.json';
 // "Devolver para OM", 30/11/2026). Vão para a aba "Aguardando OM".
 export const DEA_DEVOLVIDOS_PATH = 'manual/devolvidos.json';
 const OBS_MAX = 150;
+const OM_MAX = 60;
 
 const COOKIE = 'dea_sessao';
 const SESSAO_MS = 8 * 60 * 60 * 1000; // 8h
@@ -250,6 +251,7 @@ interface Resolvido {
   em: string;
   mes_folha?: string; // nos lançados: mês da folha; no SIPPES: mês de referência ("AAAA-MM")
   operador?: string;  // só no SIPPES: quem lançou (até 15 caracteres)
+  om?: string;        // só nos devolvidos: OM para a qual o processo foi devolvido
   // Só nos lançados: o lançamento no SIPPES de cada protocolo, copiado no registro.
   sippes?: Array<{ protocolo: string; mes_ref: string; operador: string; em: string }>;
 }
@@ -651,6 +653,9 @@ export async function handleDea(req: any, res: any): Promise<void> {
             return sendJson(res, 400, { error: 'Grupo inválido.' });
           }
           const motivo = texto(body?.motivo, 500);
+          // Devolução: exige o nome da OM (30/11/2026).
+          const om = texto(body?.om, OM_MAX);
+          if (tipo === 'devolvidos' && om.length < 2) return sendJson(res, 400, { error: 'Informe o nome da OM.' });
           // Lançamento: exige o mês da folha ("AAAA-MM"); a observação é opcional.
           const mesFolha = texto(body?.mes_folha, 7);
           if (tipo === 'lancados') {
@@ -691,6 +696,7 @@ export async function handleDea(req: any, res: any): Promise<void> {
             nome: texto(g.nome, 200), prec_cp: texto(g.prec_cp, 30), ano: texto(g.ano, 40),
             nr_bi: texto(g.nr_bi, 60), segmento: texto(g.segmento, 20), aba: texto(g.aba, 80),
             ...(tipo === 'lancados' ? { mes_folha: mesFolha } : {}),
+            ...(tipo === 'devolvidos' ? { om } : {}),
             ...(sippes?.length ? { sippes } : {}),
           };
           arq.resolvidos.push(reg);
