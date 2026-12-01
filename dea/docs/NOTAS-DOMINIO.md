@@ -714,6 +714,19 @@ Veteranos, Pensionistas**, sem o texto do prefixo ("96…", "98…", "demais") n
 rótulo, e a página abre **só com Ativa marcada** (`SEG` inicial); Veteranos e
 Pensionistas começam desmarcados.
 
+Desde 30/11/2026, a pedido do usuário, a **barra de segmento fica oculta**
+(atributo `hidden` no `.segbar`) e o painel mostra **só Ativa** — o `SEG`
+inicial já é só Ativa, então nenhuma lógica mudou. Veteranos e Pensionistas
+continuam no `dados.js` e no recorte; para reativar a escolha, basta tirar o
+`hidden` da barra.
+
+Também em 30/11/2026, a pedido do usuário, o **cabeçalho verde do painel**
+(`header.topo`: brasão, "B Adm Gu Natal · Despesas de Exercícios Anteriores",
+"Acompanhamento de Processos DEA" e a pastilha "Atualizado em …") fica oculto
+com `hidden` — dentro do sistema ele só repetia a identificação. O `#carimbo`
+continua sendo preenchido; os relatórios seguem com "Gerado em …" na capa.
+Para reativar, tirar o `hidden` do `header.topo`.
+
 ## Ano do processo
 
 Vem da **Data Implantação**, não do nome da aba. Em 14/09/2026 a aba `DEA 2022`
