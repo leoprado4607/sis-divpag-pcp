@@ -1599,6 +1599,10 @@ function num(n){ return (n==null?0:n).toLocaleString('pt-BR'); }
 
 /* ---------- cabeçalho ---------- */
 document.getElementById('carimbo').textContent = 'Atualizado em ' + META.gerado_em;
+// O cabeçalho fica oculto: a data dos dados vai para a barra do sistema (DeaDashboard).
+if(window.parent !== window){
+  window.parent.postMessage({tipo:'dea-meta', gerado_em: META.gerado_em}, window.location.origin);
+}
 document.getElementById('rod-fonte').textContent = META.fonte + ' · retrato de ' + META.data_ref;
 document.getElementById('rod-org').textContent = META.organizacao;
 

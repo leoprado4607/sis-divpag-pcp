@@ -168,6 +168,17 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
   const [om, setOm] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [enviandoAcao, setEnviandoAcao] = useState(false);
+  const [dadosEm, setDadosEm] = useState('');
+
+  // O painel manda a data dos dados ao carregar (o cabeçalho dele fica oculto).
+  useEffect(() => {
+    const aoReceber = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== iframeRef.current?.contentWindow) return;
+      if (e.data?.tipo === 'dea-meta' && typeof e.data.gerado_em === 'string') setDadosEm(e.data.gerado_em.slice(0, 40));
+    };
+    window.addEventListener('message', aoReceber);
+    return () => window.removeEventListener('message', aoReceber);
+  }, []);
 
   useEffect(() => {
     if (!admin) return;
@@ -348,6 +359,8 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
       ? 'Atualizando… (1 a 2 min)'
       : msgAtualizacao
         || (falhou ? 'A última atualização falhou.' : `Última atualização: ${formatarData(atual?.ultimoSucesso)}`);
+  // Quem não é admin vê só a data dos dados, vinda do painel.
+  const textoBarra = admin ? textoStatus : dadosEm ? `Atualizado em ${dadosEm}` : '';
 
   if (status === 'verificando') {
     return (
@@ -402,14 +415,15 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
             <ArrowLeft className="w-4 h-4 text-army-gold-light" /> Início
           </button>
           <div className="flex items-center gap-1 sm:gap-2">
-            {admin && (
-              <>
+            {textoBarra && (
                 <span className="hidden sm:inline text-xs text-white/80" aria-live="polite">
-                {textoStatus}
-                {falhou && !msgAtualizacao && atual?.ultima?.url && (
+                {textoBarra}
+                {admin && falhou && !msgAtualizacao && atual?.ultima?.url && (
                   <> <a href={atual.ultima.url} target="_blank" rel="noopener noreferrer" className="underline text-army-gold-light">ver log</a></>
                 )}
                 </span>
+            )}
+            {admin && (
                 <button
                   type="button"
                   onClick={atualizar}
@@ -419,18 +433,17 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                 >
                   <RefreshCw className={`w-4 h-4 ${rodando ? 'animate-spin' : ''}`} /> {rodando ? 'Atualizando' : 'Atualizar'}
                 </button>
-              </>
             )}
             <button type="button" onClick={sair} className="min-h-[44px] flex items-center gap-2 px-2 hover:bg-white/10 transition-colors text-sm font-semibold">
               <LogOut className="w-4 h-4 text-army-gold-light" /> Sair
             </button>
           </div>
         </div>
-        {admin && (
+        {textoBarra && (
           // no celular o status da atualização desce para uma linha própria
           <p className="sm:hidden px-4 pb-2 text-xs text-white/80" aria-hidden="true">
-            {textoStatus}
-                {falhou && !msgAtualizacao && atual?.ultima?.url && (
+            {textoBarra}
+                {admin && falhou && !msgAtualizacao && atual?.ultima?.url && (
                   <> <a href={atual.ultima.url} target="_blank" rel="noopener noreferrer" className="underline text-army-gold-light">ver log</a></>
                 )}
           </p>

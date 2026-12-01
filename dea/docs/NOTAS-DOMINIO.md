@@ -727,6 +727,12 @@ com `hidden` — dentro do sistema ele só repetia a identificação. O `#carimb
 continua sendo preenchido; os relatórios seguem com "Gerado em …" na capa.
 Para reativar, tirar o `hidden` do `header.topo`.
 
+A data dos dados foi para a **barra do sistema** (a faixa verde do
+`DeaDashboard.tsx`, com "Início" e "Sair"): ao carregar, o painel manda
+`{tipo:'dea-meta', gerado_em}` por `postMessage` e a barra mostra
+"Atualizado em …" para o leitor. O admin continua vendo ali o status da
+atualização ("Última atualização: …", "Atualizando…") ao lado do botão.
+
 ## Ano do processo
 
 Vem da **Data Implantação**, não do nome da aba. Em 14/09/2026 a aba `DEA 2022`
