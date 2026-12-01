@@ -733,6 +733,18 @@ A data dos dados foi para a **barra do sistema** (a faixa verde do
 "Atualizado em …" para o leitor. O admin continua vendo ali o status da
 atualização ("Última atualização: …", "Atualizando…") ao lado do botão.
 
+Ainda em 30/11/2026, a pedido do usuário, o **quadro explicativo da aba "DEA
+encerrado sem pagamento"** (`#notaRegra`, o texto "Reúne protocolos do mesmo
+nome, mesmo Prec-cp e mesmo Nr BI…") fica oculto com `hidden`; o texto segue
+no código, e a regra continua descrita nesta nota. Em seguida, também a pedido,
+o mesmo vale para os quadros de **todas as abas**: `#notaOM`, `#notaCP`,
+`#notaGA`, `#notaPF`, `#notaRP`, `#diff-nota`, `#notaFila`, `#notaHist`,
+`#notaHL`, `#notaRM`, `#notaMP` e `#notaRej`. Exceção: `#diff-nota` e
+`#notaFila` reaparecem quando o dado está indisponível, para mostrar o motivo
+(`renderDiff`/`renderFila` ligam e desligam o `hidden`). Avisos gerados na
+hora (ex.: "Exibindo os 400 primeiros…") não mudaram. Para reativar, tirar o
+`hidden` de cada quadro e o `nota.hidden = true` dessas duas funções.
+
 ## Ano do processo
 
 Vem da **Data Implantação**, não do nome da aba. Em 14/09/2026 a aba `DEA 2022`

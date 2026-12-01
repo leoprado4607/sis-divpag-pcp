@@ -574,7 +574,9 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI, sem pagamento e sem processo em curso</h2>
     </div>
-    <p class="nota" id="notaRegra"></p>
+    <!-- Quadros explicativos (p.nota com id) ocultos em todas as abas a pedido do usuário (30/11/2026).
+         Para reativar, tirar o "hidden" de cada um (e o "nota.hidden = true" de renderDiff/renderFila). -->
+    <p class="nota" id="notaRegra" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -602,7 +604,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Processos devolvidos à OM de origem</h2>
     </div>
-    <p class="nota" id="notaOM"></p>
+    <p class="nota" id="notaOM" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -630,7 +632,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI, com processo ainda em curso no CPEx</h2>
     </div>
-    <p class="nota" id="notaCP"></p>
+    <p class="nota" id="notaCP" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -658,7 +660,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Mesmo nome, Prec-cp e Nr BI, com processo protocolado e aguardando análise</h2>
     </div>
-    <p class="nota" id="notaGA"></p>
+    <p class="nota" id="notaGA" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -686,7 +688,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Rejeitados num ano, pagos em outro</h2>
     </div>
-    <p class="nota" id="notaPF"></p>
+    <p class="nota" id="notaPF" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -714,7 +716,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Rejeitado de valor diferente em grupo com pagamento</h2>
     </div>
-    <p class="nota" id="notaRP"></p>
+    <p class="nota" id="notaRP" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -742,7 +744,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Alterações em relação ao dia anterior</h2>
     </div>
-    <p class="nota" id="diff-nota"></p>
+    <p class="nota" id="diff-nota" hidden></p>
     <div class="controles" style="margin-top:var(--s4)">
       <button class="btn" id="d-pdf" type="button">Relatório PDF</button>
       <span style="font-size:.76rem;color:var(--ink-2)">Gera um documento A4 com todas as alterações do dia, pronto para compartilhar.</span>
@@ -755,7 +757,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Fila de homologação</h2>
     </div>
-    <p class="nota" id="notaFila"></p>
+    <p class="nota" id="notaFila" hidden></p>
 
     <div id="fl-alertas" style="margin-top:var(--s4)"></div>
 
@@ -780,7 +782,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Histórico de atualizações</h2>
     </div>
-    <p class="nota" id="notaHist"></p>
+    <p class="nota" id="notaHist" hidden></p>
 
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo">
@@ -807,7 +809,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Homologados para lançamento</h2>
     </div>
-    <p class="nota" id="notaHL"></p>
+    <p class="nota" id="notaHL" hidden></p>
     <div class="controles" style="margin-top:var(--s4)">
       <div class="campo" style="flex:1 1 220px">
         <label for="hl-busca">Protocolo, nome ou Prec-cp</label>
@@ -832,7 +834,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Resolvidos manualmente</h2>
     </div>
-    <p class="nota" id="notaRM"></p>
+    <p class="nota" id="notaRM" hidden></p>
     <p class="resumo-filtro" style="margin-top:var(--s4)"><span><b id="rm-cont">0</b> grupo(s) · <b id="rm-proto">0</b> protocolo(s)</span></p>
     <div id="rm-lista"></div>
   </section>
@@ -842,7 +844,7 @@ body.modo-relatorio .rodape{display:none !important}
     <div class="secao-cab">
       <h2 class="secao-tit">Mantidos pendentes</h2>
     </div>
-    <p class="nota" id="notaMP"></p>
+    <p class="nota" id="notaMP" hidden></p>
     <p class="resumo-filtro" style="margin-top:var(--s4)"><span><b id="mp-cont">0</b> marcação(ões) · <b id="mp-proto">0</b> protocolo(s)</span></p>
     <div id="mp-lista"></div>
   </section>
@@ -931,7 +933,7 @@ body.modo-relatorio .rodape{display:none !important}
     </div>
     <div class="cartao" style="padding:var(--s5); margin-top:var(--s4)">
       <p class="rotulo">Perfil das rejeições — DEA 2026</p>
-      <p class="nota" id="notaRej" style="margin-top:var(--s3)"></p>
+      <p class="nota" id="notaRej" hidden style="margin-top:var(--s3)"></p>
       <div class="controles" style="margin-top:var(--s4)">
         <button class="btn" id="rj-pdf" type="button">Relatório PDF</button>
         <span style="font-size:.76rem;color:var(--ink-2)" id="rj-resumo"></span>
@@ -2618,10 +2620,12 @@ function renderDiff(){
   if(!DIFF.disponivel){
     nota.className = 'nota vazio';
     nota.textContent = DIFF.motivo;
+    nota.hidden = false; // o aviso de indisponível aparece; a explicação fica oculta
     grid.innerHTML = '';
     return;
   }
   nota.className = 'nota';
+  nota.hidden = true;
   nota.innerHTML = 'Mudanças de situação na aba <b>DEA '+esc(DIFF.ano)+'</b> da planilha, entre o retrato de <b>'+
     esc(META.data_ref)+'</b> e o último retrato de <b>'+esc(DIFF.base)+'</b>. Várias atualizações no mesmo dia '+
     'saem compiladas: todas comparam com o dia anterior. '+
@@ -3436,6 +3440,7 @@ function renderFila(){
   if(!F.disponivel){
     nota.className = 'nota vazio';
     nota.textContent = F.motivo || 'Fila de homologação indisponível.';
+    nota.hidden = false; // o aviso de indisponível aparece; a explicação fica oculta
     alertas.innerHTML = ''; area.innerHTML = '';
     document.getElementById('fl-cont').textContent = '0';
     document.getElementById('fl-tot').textContent = '0';
@@ -3444,6 +3449,7 @@ function renderFila(){
 
   var lim = F.limite_alerta || 2;
   nota.className = 'nota';
+  nota.hidden = true;
   nota.innerHTML =
     'Protocolos que já foram registrados pelo operador e <b>ainda não chegaram ao '+
     'homologador</b> — a aba <b>Protocolos para homologação</b> da planilha. '+
