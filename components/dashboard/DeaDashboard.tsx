@@ -23,8 +23,8 @@ import { ArrowLeft, Lock, LogOut, Loader2, RefreshCw } from 'lucide-react';
 // o iframe. Nenhuma ação pede a senha de novo: basta a sessão de administrador.
 // "Manter pendente" (e o "Desfazer" da aba "Mantidos pendentes") segue o mesmo
 // caminho, gravando noutra lista (manual/pendentes.json).
-// "Lançado no SIPPES" (Homologados para lançamento) pede o mês/ano de referência
-// e o operador; manual/sippes.json.
+// "Registrar lançamento" (Homologados para lançamento) aceita vários protocolos de
+// uma vez e pede o mês da folha; manual/lancados.json, um registro por protocolo.
 // "Obs" (observação do grupo, até 150 caracteres): o painel manda o texto e esta
 // casca grava direto no /api/dea, sem janela, e devolve o resultado ao painel
 // por postMessage (o painel atualiza sem recarregar); manual/observacoes.json.
@@ -40,11 +40,12 @@ interface GrupoResolver {
   total: string;
   pagos_pessoa: string[];
   pagos_grupo: string[];
-  sippes: { mes_ref: string; operador: string } | null; // lançamento no SIPPES já registrado
+  itens?: ItemLancamento[]; // só em "Registrar lançamento": os dados de cada protocolo
 }
+interface ItemLancamento { protocolo: string; nome: string; prec_cp: string; ano: string; nr_bi: string; segmento: string }
 interface RegistroDesfazer { id: string; nome: string; prec_cp: string; ano: string; protocolos: string[] }
 type PedidoResolvido =
-  | { tipo: 'resolver' | 'manter' | 'lancar' | 'sippes' | 'devolver'; grupo: GrupoResolver }
+  | { tipo: 'resolver' | 'manter' | 'lancar' | 'devolver'; grupo: GrupoResolver }
   | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'; registro: RegistroDesfazer };
 
 // Textos e ação do /api/dea de cada pedido.
@@ -53,20 +54,18 @@ const PEDIDOS = {
   manter: { titulo: 'Manter pendente', botao: 'Manter pendente', acao: 'manter-pendente' },
   desfazer: { titulo: 'Desfazer resolvido manual', botao: 'Desfazer', acao: 'desfazer-resolvido' },
   'desfazer-pendente': { titulo: 'Desfazer mantido pendente', botao: 'Desfazer', acao: 'desfazer-pendente' },
-  lancar: { titulo: 'Registrar mês da folha', botao: 'Registrar', acao: 'registrar-lancamento' },
-  sippes: { titulo: 'Lançado no SIPPES', botao: 'Registrar', acao: 'registrar-sippes' },
+  lancar: { titulo: 'Registrar lançamento', botao: 'Registrar', acao: 'registrar-lancamento' },
   'desfazer-lancamento': { titulo: 'Desfazer lançamento registrado', botao: 'Desfazer', acao: 'desfazer-lancamento' },
   devolver: { titulo: 'Devolver para OM', botao: 'Devolver para OM', acao: 'devolver-om' },
   'desfazer-devolvido': { titulo: 'Desfazer devolução à OM', botao: 'Desfazer', acao: 'desfazer-devolvido' },
 } as const;
 
-const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'sippes' | 'devolver'> = {
-  'dea-resolver': 'resolver', 'dea-manter-pendente': 'manter', 'dea-lancar': 'lancar', 'dea-sippes': 'sippes',
+const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'devolver'> = {
+  'dea-resolver': 'resolver', 'dea-manter-pendente': 'manter', 'dea-lancar': 'lancar',
   'dea-devolver-om': 'devolver',
 };
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const OBS_MAX = 150;
-const OPERADOR_MAX = 15;
 const OM_MAX = 60;
 const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'> = {
   'dea-desfazer-resolvido': 'desfazer', 'dea-desfazer-pendente': 'desfazer-pendente',
@@ -74,11 +73,10 @@ const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer
 };
 
 // Mês anterior ao atual, "AAAA-MM": a folha costuma ser a do mês que passou.
-// Com recuo 0, o mês atual (referência do lançamento no SIPPES).
-function mesAnterior(recuo = 1): string {
+function mesAnterior(): string {
   const d = new Date();
   d.setDate(1);
-  d.setMonth(d.getMonth() - recuo);
+  d.setMonth(d.getMonth() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
@@ -92,16 +90,19 @@ function lerPedido(data: any): PedidoResolvido | null {
     const g = data.grupo;
     const protocolos = listaTexto(g.protocolos);
     if (!protocolos.length) return null;
-    const sip = g.sippes && MES_RE.test(String(g.sippes.mes_ref))
-      ? { mes_ref: String(g.sippes.mes_ref), operador: String(g.sippes.operador || '').slice(0, OPERADOR_MAX) }
-      : null;
+    const itens = Array.isArray(g.itens)
+      ? g.itens.slice(0, 200).map((x: any): ItemLancamento => ({
+        protocolo: String(x?.protocolo || ''), nome: String(x?.nome || ''), prec_cp: String(x?.prec_cp || ''),
+        ano: String(x?.ano || ''), nr_bi: String(x?.nr_bi || ''), segmento: String(x?.segmento || ''),
+      }))
+      : undefined;
     return {
       tipo: TIPO_MARCAR[data.tipo],
       grupo: {
         protocolos, pagos_pessoa: listaTexto(g.pagos_pessoa), pagos_grupo: listaTexto(g.pagos_grupo),
         nome: String(g.nome || ''), prec_cp: String(g.prec_cp || ''), ano: String(g.ano || ''),
         nr_bi: String(g.nr_bi || ''), segmento: String(g.segmento || ''), aba: String(g.aba || ''),
-        total: String(g.total || ''), sippes: sip,
+        total: String(g.total || ''), itens,
       },
     };
   }
@@ -164,7 +165,6 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
   const [pedido, setPedido] = useState<PedidoResolvido | null>(null);
   const [motivo, setMotivo] = useState('');
   const [mesFolha, setMesFolha] = useState('');
-  const [operador, setOperador] = useState('');
   const [om, setOm] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [enviandoAcao, setEnviandoAcao] = useState(false);
@@ -192,10 +192,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
       setPedido(p);
       setMotivo('');
       setOm('');
-      // Mês da folha e "Lançado no SIPPES" partem do mês de referência já lançado no SIPPES.
-      const sip = 'grupo' in p ? p.grupo.sippes : null;
-      setMesFolha(sip?.mes_ref || mesAnterior(p.tipo === 'sippes' ? 0 : 1));
-      setOperador(p.tipo === 'sippes' ? sip?.operador || '' : '');
+      setMesFolha(mesAnterior());
       setErroAcao('');
     };
     window.addEventListener('message', aoReceber);
@@ -225,17 +222,11 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
     if (pedido.tipo === 'devolver' && om.trim().length < 2) { setErroAcao('Informe o nome da OM.'); return; }
     if (marcar && motivo.trim().length < 5) { setErroAcao('Informe o motivo (mínimo de 5 caracteres).'); return; }
     if (pedido.tipo === 'lancar' && !MES_RE.test(mesFolha)) { setErroAcao('Informe o mês da folha.'); return; }
-    if (pedido.tipo === 'sippes') {
-      if (!MES_RE.test(mesFolha)) { setErroAcao('Informe o mês/ano de referência.'); return; }
-      if (!operador.trim()) { setErroAcao('Informe o nome do operador.'); return; }
-    }
     setEnviandoAcao(true);
     setErroAcao('');
     try {
       const acao = PEDIDOS[pedido.tipo].acao;
-      const corpo = pedido.tipo === 'sippes'
-        ? { acao, grupo: pedido.grupo, mes_ref: mesFolha, operador: operador.trim() }
-        : 'grupo' in pedido
+      const corpo = 'grupo' in pedido
         ? {
           acao, motivo: motivo.trim(), grupo: pedido.grupo,
           ...(pedido.tipo === 'lancar' ? { mes_folha: mesFolha } : {}),
@@ -470,12 +461,12 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
             <h3 id="dea-pedido-titulo" className="font-cormorant font-semibold text-2xl text-army-green leading-tight">
               {PEDIDOS[pedido.tipo].titulo}
             </h3>
-            {pedido.tipo === 'lancar' || pedido.tipo === 'sippes' ? (
+            {pedido.tipo === 'lancar' ? (
               <dl className="mt-3 text-sm text-army-charcoal/80 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <dt className="font-semibold">Nome</dt><dd>{pedido.grupo.nome || '—'}</dd>
                 {pedido.grupo.prec_cp && <><dt className="font-semibold">Prec-cp</dt><dd>{pedido.grupo.prec_cp}</dd></>}
                 <dt className="font-semibold">Protocolos</dt>
-                <dd className="break-words">
+                <dd className="break-words max-h-40 overflow-y-auto">
                   {pedido.grupo.protocolos.length > 1 ? `${pedido.grupo.protocolos.length}: ` : ''}
                   {pedido.grupo.protocolos.join(', ')} ({pedido.grupo.total})
                 </dd>
@@ -538,8 +529,9 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
             {pedido.tipo === 'lancar' && (
               <>
                 <p className="mt-3 text-xs text-army-green/75">
-                  Confirma que o pagamento foi feito de fato. O protocolo sai de "Homologados para lançamento" e fica em
-                  "Lançamentos registrados", onde pode ser desfeito.
+                  {pedido.grupo.protocolos.length > 1
+                    ? 'Confirma que os pagamentos foram feitos de fato, todos na mesma folha. Os protocolos saem de "Homologados para lançamento" e ficam em "Lançamentos registrados", onde cada um pode ser desfeito.'
+                    : 'Confirma que o pagamento foi feito de fato. O protocolo sai de "Homologados para lançamento" e fica em "Lançamentos registrados", onde pode ser desfeito.'}
                 </p>
                 <label className="block mt-4 text-sm font-semibold text-army-green" htmlFor="dea-mes-folha">
                   Mês da folha de pagamento
@@ -553,39 +545,6 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                 />
               </>
             )}
-            {pedido.tipo === 'sippes' && (
-              <>
-                <p className="mt-3 text-xs text-army-green/75">
-                  Registra que o pagamento foi lançado no SIPPES. O protocolo continua em "Homologados para lançamento" até
-                  o registro do mês da folha, depois do pagamento de fato.
-                </p>
-                <label className="block mt-4 text-sm font-semibold text-army-green" htmlFor="dea-mes-ref">
-                  Mês/ano de referência do pagamento
-                </label>
-                <input
-                  id="dea-mes-ref"
-                  type="month"
-                  value={mesFolha}
-                  onChange={(e) => setMesFolha(e.target.value)}
-                  className="mt-1 w-full border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
-                />
-                <label className="block mt-3 text-sm font-semibold text-army-green" htmlFor="dea-operador">
-                  Operador que realizou o registro
-                </label>
-                <input
-                  id="dea-operador"
-                  type="text"
-                  value={operador}
-                  maxLength={OPERADOR_MAX}
-                  autoFocus
-                  onChange={(e) => setOperador(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && confirmarPedido()}
-                  className="mt-1 w-full border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
-                />
-                <p className="mt-1 text-right text-xs text-army-green/75">{operador.length}/{OPERADOR_MAX}</p>
-              </>
-            )}
-            {pedido.tipo !== 'sippes' && (<>
             <label className="block mt-4 text-sm font-semibold text-army-green" htmlFor="dea-motivo">
               {pedido.tipo === 'lancar' ? 'Observação (opcional)' : `Motivo${'grupo' in pedido ? '' : ' (opcional)'}`}
             </label>
@@ -601,7 +560,6 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                 : pedido.tipo === 'devolver' ? 'ex.: devolvido à OM pelo DIEx nº 123, para correção da documentação' : ''}
               className="mt-1 w-full border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
             />
-            </>)}
             {erroAcao && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{erroAcao}</p>}
             <div className="mt-5 flex justify-end gap-3">
               <button onClick={fecharPedido} disabled={enviandoAcao} className="px-4 py-2 text-sm font-bold text-army-green/75 hover:text-army-charcoal/80">

@@ -518,6 +518,25 @@ Como funciona, e por quê:
 
 ## Aba "Homologados para lançamento"
 
+### "Registrar lançamento" em lote, sem "Lançado no SIPPES" — 02/12/2026 (pedido do usuário)
+
+- Saiu o botão **"Lançado no SIPPES"** (não é mais preciso registrar quem lançou) e a
+  ação `registrar-sippes` do `/api/dea`. Os registros já feitos **não mudam**:
+  `manual/sippes.json` continua guardado (e no backup), só para leitura. Protocolo
+  pendente que já tinha a marcação mostra, para o administrador, "Lançado no SIPPES:
+  ref. … · operador" abaixo do nome, e a cópia segue para o registro do lançamento.
+- "Registrar mês da folha", por linha, virou **um botão único "Registrar
+  lançamento"** acima da tabela: o administrador marca um ou mais protocolos
+  (caixas na tabela, "selecionar todos" = os da busca atual) e informa um mês da
+  folha para todos. A seleção sobrevive à busca; máximo de 200 por vez
+  (`HL_LOTE_MAX`, igual ao do servidor).
+- O servidor grava **um registro por protocolo** (dados de cada um em `grupo.itens`),
+  numa só gravação: ou entra o lote inteiro ou nada. Cada um é desfeito sozinho.
+- O mês da folha vem preenchido com o mês anterior ao atual.
+
+Onde abaixo se lê "Lançado no SIPPES" como etapa ou registro "por protocolo", vale
+esta regra.
+
 ### Só o ano corrente — 14/10/2026 (pedido do usuário)
 
 O recorte fixo "DEA 2026 em diante" (`HL_ANO_MIN`) virou **só a aba DEA do ano

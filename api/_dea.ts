@@ -44,6 +44,7 @@ export const DEA_PENDENTES_PATH = 'manual/pendentes.json';
 // Protocolos "Pagamento autorizado (CPEx)" + "Pago" que o administrador deu como
 // lançados, com o mês da folha (29/09/2026). Saem de "Homologados para lançamento".
 export const DEA_LANCADOS_PATH = 'manual/lancados.json';
+// Marcação extinta em 02/12/2026: a lista antiga fica guardada e é só lida.
 // Protocolos de "Homologados para lançamento" que o operador já lançou no SIPPES,
 // com o mês/ano de referência do pagamento e o nome do operador (05/10/2026).
 // Não tiram o protocolo da lista: isso continua com o registro do mês da folha.
@@ -548,40 +549,6 @@ export async function handleDea(req: any, res: any): Promise<void> {
         return sendJson(res, 202, { ok: true, disparadoEm: new Date().toISOString() });
       }
 
-      // "Lançado no SIPPES" (05/10/2026): um protocolo por vez, só com a sessão de
-      // administrador (sem redigitar a senha). Marcar de novo substitui o registro.
-      if (body?.acao === 'registrar-sippes') {
-        if (papelDaSessao(req) !== 'admin') {
-          return sendJson(res, 403, { error: 'Apenas o administrador pode registrar o lançamento no SIPPES.' });
-        }
-        const rl = await checkRateLimitAsync('dea-resolver:' + getClientIp(req), RESOLVER_MAX, RESOLVER_JANELA_MS);
-        if (!rl.allowed) {
-          return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' }, { 'Retry-After': String(rl.retryAfterSec) });
-        }
-        const g = body?.grupo || {};
-        const protocolo = Array.isArray(g.protocolos) && g.protocolos.length === 1 ? texto(g.protocolos[0], 30) : '';
-        if (!/^\d{1,30}$/.test(protocolo)) return sendJson(res, 400, { error: 'Protocolo inválido.' });
-        const mesRef = texto(body?.mes_ref, 7);
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mesRef)) return sendJson(res, 400, { error: 'Informe o mês/ano de referência.' });
-        const operador = texto(body?.operador, 15);
-        if (!operador) return sendJson(res, 400, { error: 'Informe o nome do operador.' });
-        const arq = await lerManual('sippes');
-        if (!arq) return sendJson(res, 503, { error: 'Não foi possível ler a lista do SIPPES. Tente de novo.' });
-        const em = new Date().toISOString();
-        const id = idGrupo([protocolo]);
-        const existia = arq.resolvidos.some((x) => x.id === id);
-        const reg: Resolvido = {
-          id, protocolos: [protocolo], motivo: '', em,
-          nome: texto(g.nome, 200), prec_cp: texto(g.prec_cp, 30), ano: texto(g.ano, 40),
-          nr_bi: texto(g.nr_bi, 60), segmento: texto(g.segmento, 20), aba: texto(g.aba, 80),
-          mes_folha: mesRef, operador,
-        };
-        arq.resolvidos = arq.resolvidos.filter((x) => x.id !== id).concat(reg);
-        arq.log.push({ acao: existia ? 'alterar' : 'resolver', id, protocolos: [protocolo], nome: reg.nome, motivo: '', em, mes_folha: mesRef, operador });
-        await gravarManual('sippes', arq);
-        return sendJson(res, 200, { ok: true, id });
-      }
-
       // Observação do grupo (botão "Obs", 07/10/2026): só com a sessão de
       // administrador. Uma observação por grupo: a nova substitui qualquer
       // registro que tenha protocolo em comum; texto vazio apaga.
@@ -663,6 +630,13 @@ export async function handleDea(req: any, res: any): Promise<void> {
           } else if (motivo.length < 5) {
             return sendJson(res, 400, { error: 'Informe o motivo (mínimo de 5 caracteres).' });
           }
+          // "Registrar lançamento" em lote (02/12/2026): um registro por protocolo, para
+          // cada um ser desfeito sozinho. Exige os dados de todos os protocolos do lote.
+          const itens: any[] = tipo === 'lancados' && protocolos.length > 1 && Array.isArray(g.itens) ? g.itens : [];
+          if (tipo === 'lancados' && protocolos.length > 1
+            && protocolos.some((p) => !itens.some((x) => String(x?.protocolo) === p))) {
+            return sendJson(res, 400, { error: 'Lote inválido. Recarregue a página (Ctrl+F5) e tente de novo.' });
+          }
           const id = idGrupo(protocolos);
           if (arq.resolvidos.some((x) => x.id === id)) {
             return sendJson(res, 409, { error: `Este grupo já está nos ${nomeLista}.` });
@@ -683,7 +657,8 @@ export async function handleDea(req: any, res: any): Promise<void> {
             const ja = protocolos.filter((p) => arq.resolvidos.some((x) => (x.protocolos || []).includes(p)));
             if (ja.length) return sendJson(res, 409, { error: `Protocolo(s) ${ja.join(', ')} já consta(m) nos ${nomeLista}.` });
           }
-          // Lançamento: guarda junto o lançamento no SIPPES dos protocolos, se houver.
+          // Lançamento: guarda junto o "Lançado no SIPPES" dos protocolos, se houver
+          // (marcação extinta em 02/12/2026; a lista antiga é só lida).
           let sippes: Resolvido['sippes'];
           if (tipo === 'lancados') {
             const arqSip = await lerManual('sippes').catch(() => null);
@@ -691,16 +666,22 @@ export async function handleDea(req: any, res: any): Promise<void> {
               .filter((x) => protocolos.includes(String(x.protocolos?.[0])))
               .map((x) => ({ protocolo: String(x.protocolos[0]), mes_ref: x.mes_folha || '', operador: x.operador || '', em: x.em }));
           }
-          const reg: Resolvido = {
-            id, protocolos, motivo, em,
-            nome: texto(g.nome, 200), prec_cp: texto(g.prec_cp, 30), ano: texto(g.ano, 40),
-            nr_bi: texto(g.nr_bi, 60), segmento: texto(g.segmento, 20), aba: texto(g.aba, 80),
-            ...(tipo === 'lancados' ? { mes_folha: mesFolha } : {}),
-            ...(tipo === 'devolvidos' ? { om } : {}),
-            ...(sippes?.length ? { sippes } : {}),
-          };
-          arq.resolvidos.push(reg);
-          arq.log.push({ acao: 'resolver', id, protocolos, nome: reg.nome, motivo, em, ...(reg.mes_folha ? { mes_folha: reg.mes_folha } : {}) });
+          const partes = itens.length
+            ? protocolos.map((p) => ({ protos: [p], dados: itens.find((x) => String(x?.protocolo) === p) }))
+            : [{ protos: protocolos, dados: g }];
+          for (const { protos, dados } of partes) {
+            const sip = sippes?.filter((x) => protos.includes(x.protocolo));
+            const reg: Resolvido = {
+              id: idGrupo(protos), protocolos: protos, motivo, em,
+              nome: texto(dados.nome, 200), prec_cp: texto(dados.prec_cp, 30), ano: texto(dados.ano, 40),
+              nr_bi: texto(dados.nr_bi, 60), segmento: texto(dados.segmento, 20), aba: texto(g.aba, 80),
+              ...(tipo === 'lancados' ? { mes_folha: mesFolha } : {}),
+              ...(tipo === 'devolvidos' ? { om } : {}),
+              ...(sip?.length ? { sippes: sip } : {}),
+            };
+            arq.resolvidos.push(reg);
+            arq.log.push({ acao: 'resolver', id: reg.id, protocolos: protos, nome: reg.nome, motivo, em, ...(reg.mes_folha ? { mes_folha: reg.mes_folha } : {}) });
+          }
           await gravarManual(tipo, arq);
           return sendJson(res, 200, { ok: true, id });
         }
