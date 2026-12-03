@@ -158,6 +158,9 @@ caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
   nome da OM (obrigatório, até 60 caracteres), gravado no campo `om` do
   registro e mostrado no cartão, no aviso e no PDF; a busca da aba também
   procura por ele. Registros antigos sem `om` continuam válidos.
+  Desde 03/12/2026 (pedido do usuário) o campo é uma **lista suspensa** com as
+  OM da constante `OMS` do `DeaDashboard.tsx`; para incluir ou tirar uma OM,
+  basta mudar essa lista. Os nomes digitados antes continuam como estão.
 - **Um cartão por pessoa** (30/11/2026, pedido do usuário): em "Aguardando OM"
   os grupos devolvidos de **mesmo nome e Prec-cp** (qualquer Nr BI ou ano)
   ficam num só cartão (`juntarPorPessoa()`), com os protocolos em ordem de

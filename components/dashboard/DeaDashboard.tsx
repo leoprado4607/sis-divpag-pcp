@@ -69,7 +69,18 @@ const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'devolver'>
 };
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const OBS_MAX = 150;
-const OM_MAX = 60;
+// OM da lista suspensa de "Devolver para OM", na ordem pedida pelo usuário (03/12/2026).
+const OMS = [
+  'B Adm Gu Natal',
+  'Cmdo 7ª Bda Inf Mtz',
+  'Cia C/7ª Bda Inf Mtz',
+  '17ª Cia Com',
+  '7º Pel PE',
+  '17º GAC',
+  '16º BI Mtz',
+  'HGuN',
+  '7º BE Cmb',
+];
 const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap'> = {
   'dea-desfazer-resolvido': 'desfazer', 'dea-desfazer-pendente': 'desfazer-pendente',
   'dea-desfazer-lancamento': 'desfazer-lancamento', 'dea-desfazer-devolvido': 'desfazer-devolvido',
@@ -243,7 +254,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
   const confirmarPedido = async () => {
     if (!pedido || enviandoAcao) return;
     const marcar = pedido.tipo === 'resolver' || pedido.tipo === 'manter' || pedido.tipo === 'devolver';
-    if (pedido.tipo === 'devolver' && om.trim().length < 2) { setErroAcao('Informe o nome da OM.'); return; }
+    if (pedido.tipo === 'devolver' && !om) { setErroAcao('Selecione a OM.'); return; }
     if (marcar && motivo.trim().length < 5) { setErroAcao('Informe o motivo (mínimo de 5 caracteres).'); return; }
     if (pedido.tipo === 'lancar' && !MES_RE.test(mesFolha)) { setErroAcao('Informe o mês da folha.'); return; }
     setEnviandoAcao(true);
@@ -254,7 +265,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
         ? {
           acao, motivo: motivo.trim(), grupo: pedido.grupo,
           ...(pedido.tipo === 'lancar' ? { mes_folha: mesFolha } : {}),
-          ...(pedido.tipo === 'devolver' ? { om: om.trim() } : {}),
+          ...(pedido.tipo === 'devolver' ? { om } : {}),
         }
         : { acao, motivo: motivo.trim(), id: pedido.registro.id };
       const r = await postDea(corpo);
@@ -540,16 +551,16 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                 <label className="block mt-4 text-sm font-semibold text-army-green" htmlFor="dea-om">
                   Nome da OM
                 </label>
-                <input
+                <select
                   id="dea-om"
-                  type="text"
                   value={om}
-                  maxLength={OM_MAX}
                   autoFocus
-                  placeholder="ex.: 17º B Inf Mtz"
                   onChange={(e) => setOm(e.target.value)}
-                  className="mt-1 w-full border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
-                />
+                  className="mt-1 w-full bg-white border border-army-green/15 p-2 text-sm focus:border-army-green outline-none"
+                >
+                  <option value="">Selecione a OM...</option>
+                  {OMS.map((nome) => <option key={nome} value={nome}>{nome}</option>)}
+                </select>
               </>
             )}
             {pedido.tipo === 'lancar' && (
