@@ -28,6 +28,8 @@ import { ArrowLeft, Lock, LogOut, Loader2, RefreshCw } from 'lucide-react';
 // "Obs" (observação do grupo, até 150 caracteres): o painel manda o texto e esta
 // casca grava direto no /api/dea, sem janela, e devolve o resultado ao painel
 // por postMessage (o painel atualiza sem recarregar); manual/observacoes.json.
+// "Enviar DAP": envio direto, sem janela nem motivo; grava em manual/dap.json e
+// recarrega o painel. Só o "Desfazer envio" abre a janela de confirmação.
 
 interface GrupoResolver {
   protocolos: string[];
@@ -46,7 +48,7 @@ interface ItemLancamento { protocolo: string; nome: string; prec_cp: string; ano
 interface RegistroDesfazer { id: string; nome: string; prec_cp: string; ano: string; protocolos: string[] }
 type PedidoResolvido =
   | { tipo: 'resolver' | 'manter' | 'lancar' | 'devolver'; grupo: GrupoResolver }
-  | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'; registro: RegistroDesfazer };
+  | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap'; registro: RegistroDesfazer };
 
 // Textos e ação do /api/dea de cada pedido.
 const PEDIDOS = {
@@ -58,6 +60,7 @@ const PEDIDOS = {
   'desfazer-lancamento': { titulo: 'Desfazer lançamento registrado', botao: 'Desfazer', acao: 'desfazer-lancamento' },
   devolver: { titulo: 'Devolver para OM', botao: 'Devolver para OM', acao: 'devolver-om' },
   'desfazer-devolvido': { titulo: 'Desfazer devolução à OM', botao: 'Desfazer', acao: 'desfazer-devolvido' },
+  'desfazer-dap': { titulo: 'Desfazer envio à DAP', botao: 'Desfazer', acao: 'desfazer-dap' },
 } as const;
 
 const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'devolver'> = {
@@ -67,9 +70,10 @@ const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'devolver'>
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const OBS_MAX = 150;
 const OM_MAX = 60;
-const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido'> = {
+const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap'> = {
   'dea-desfazer-resolvido': 'desfazer', 'dea-desfazer-pendente': 'desfazer-pendente',
   'dea-desfazer-lancamento': 'desfazer-lancamento', 'dea-desfazer-devolvido': 'desfazer-devolvido',
+  'dea-desfazer-dap': 'desfazer-dap',
 };
 
 // Mês anterior ao atual, "AAAA-MM": a folha costuma ser a do mês que passou.
@@ -84,27 +88,28 @@ function listaTexto(v: unknown): string[] {
   return Array.isArray(v) ? v.map((x) => String(x)).slice(0, 200) : [];
 }
 
+function lerGrupo(g: any): GrupoResolver | null {
+  const protocolos = listaTexto(g?.protocolos);
+  if (!protocolos.length) return null;
+  const itens = Array.isArray(g.itens)
+    ? g.itens.slice(0, 200).map((x: any): ItemLancamento => ({
+      protocolo: String(x?.protocolo || ''), nome: String(x?.nome || ''), prec_cp: String(x?.prec_cp || ''),
+      ano: String(x?.ano || ''), nr_bi: String(x?.nr_bi || ''), segmento: String(x?.segmento || ''),
+    }))
+    : undefined;
+  return {
+    protocolos, pagos_pessoa: listaTexto(g.pagos_pessoa), pagos_grupo: listaTexto(g.pagos_grupo),
+    nome: String(g.nome || ''), prec_cp: String(g.prec_cp || ''), ano: String(g.ano || ''),
+    nr_bi: String(g.nr_bi || ''), segmento: String(g.segmento || ''), aba: String(g.aba || ''),
+    total: String(g.total || ''), itens,
+  };
+}
+
 // A mensagem vem do iframe do painel: só se aceita a do próprio iframe, na mesma origem.
 function lerPedido(data: any): PedidoResolvido | null {
   if (TIPO_MARCAR[data?.tipo] && data.grupo) {
-    const g = data.grupo;
-    const protocolos = listaTexto(g.protocolos);
-    if (!protocolos.length) return null;
-    const itens = Array.isArray(g.itens)
-      ? g.itens.slice(0, 200).map((x: any): ItemLancamento => ({
-        protocolo: String(x?.protocolo || ''), nome: String(x?.nome || ''), prec_cp: String(x?.prec_cp || ''),
-        ano: String(x?.ano || ''), nr_bi: String(x?.nr_bi || ''), segmento: String(x?.segmento || ''),
-      }))
-      : undefined;
-    return {
-      tipo: TIPO_MARCAR[data.tipo],
-      grupo: {
-        protocolos, pagos_pessoa: listaTexto(g.pagos_pessoa), pagos_grupo: listaTexto(g.pagos_grupo),
-        nome: String(g.nome || ''), prec_cp: String(g.prec_cp || ''), ano: String(g.ano || ''),
-        nr_bi: String(g.nr_bi || ''), segmento: String(g.segmento || ''), aba: String(g.aba || ''),
-        total: String(g.total || ''), itens,
-      },
-    };
+    const grupo = lerGrupo(data.grupo);
+    return grupo && { tipo: TIPO_MARCAR[data.tipo], grupo };
   }
   if (TIPO_DESFAZER[data?.tipo] && data.registro?.id) {
     const r = data.registro;
@@ -185,6 +190,7 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
     const aoReceber = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== iframeRef.current?.contentWindow) return;
       if (e.data?.tipo === 'dea-obs') { salvarObs(e.data, e.source as Window); return; }
+      if (e.data?.tipo === 'dea-enviar-dap') { enviarDap(e.data, e.source as Window); return; }
       const p = lerPedido(e.data);
       if (!p) return;
       // Confirma ao painel que a tela abriu (senão ele avisa que a página está desatualizada).
@@ -211,6 +217,24 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
       responder(r.ok ? { ok: true, obs: d?.obs ?? null } : { ok: false, error: d?.error || 'Não foi possível salvar.' });
     } catch {
       responder({ ok: false, error: 'Falha de conexão. Tente novamente.' });
+    }
+  }
+
+  // "Enviar DAP": grava direto. Dando certo, recarrega o painel; senão, responde
+  // {tipo:'dea-dap-resultado', ok:false, error} para ele avisar e liberar o botão.
+  async function enviarDap(data: any, alvo: Window) {
+    alvo.postMessage({ tipo: 'dea-pedido-aberto' }, window.location.origin);
+    const falhar = (error: string) =>
+      alvo.postMessage({ tipo: 'dea-dap-resultado', ok: false, error }, window.location.origin);
+    const grupo = lerGrupo(data.grupo);
+    if (!grupo) { falhar('Grupo inválido.'); return; }
+    try {
+      const r = await postDea({ acao: 'enviar-dap', grupo });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { falhar(d?.error || 'Não foi possível enviar.'); return; }
+      setVersaoPainel((v) => v + 1);
+    } catch {
+      falhar('Falha de conexão. Tente novamente.');
     }
   }
 
@@ -494,6 +518,8 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                     ? `Protocolos ${pedido.registro.protocolos.join(', ')} voltarão a "Homologados para lançamento".`
                   : pedido.tipo === 'desfazer-devolvido'
                     ? `Protocolos ${pedido.registro.protocolos.join(', ')} saem de "Aguardando OM" e voltam para a aba de grupos correspondente.`
+                  : pedido.tipo === 'desfazer-dap'
+                    ? `Protocolos ${pedido.registro.protocolos.join(', ')} saem de "Aguardando DAP" e voltam para a aba em que estariam.`
                     : `Protocolos ${pedido.registro.protocolos.join(', ')} perdem o selo "pendente confirmado"; o rejeitado de grupo pago volta para "Rejeitado em grupo pago".`}
               </p>
             )}

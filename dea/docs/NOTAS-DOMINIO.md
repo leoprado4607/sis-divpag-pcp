@@ -172,6 +172,33 @@ caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
   Foi a hipótese mais provável para "o botão não funciona" logo depois da
   publicação: os logs não mostraram nenhum pedido chegando ao servidor.
 
+**Aba "Aguardando DAP" (pedido do usuário, 03/12/2026).** Feita como a
+"Aguardando OM", ao lado dela. Botão **"Enviar DAP"** (só admin) nos grupos de
+"DEA encerrado sem pagamento", "Aguardando OM", "DEA aguardando análise" e
+"Rejeitado em grupo pago", e nas linhas de "Mantidos pendentes". Não há em
+"Aguardando homologação OD CPEx" (não pedido).
+
+- **Envio direto**: um clique grava e recarrega o painel, sem janela, motivo ou
+  confirmação. Um envio por vez (a lista é regravada inteira).
+- Lista `manual/dap.json` (em dev, `dap-manuais.json`), anexada como
+  `window.DEA_DAP`; ações `enviar-dap` e `desfazer-dap` no `/api/dea`; entra no
+  backup (`MANUAIS`).
+- O grupo fica na aba enquanto **todos** os seus protocolos estão num registro
+  (`enviadoDAP()`), mesmo que a situação deles mude; sai se for pago, resolvido
+  à mão ou homologado para lançamento. Com **protocolo novo** no grupo, volta à
+  aba de pendência com o selo "enviado à DAP"; reenviar substitui o registro
+  antigo.
+- Prevalência: resolvido manual > DAP > devolvido à OM. A devolução à OM e o
+  mantido pendente continuam guardados: "Desfazer envio" devolve o grupo à aba
+  em que ele estaria.
+- **Rejeitado em grupo pago**: vão só os rejeitados "a conferir" (os pagos
+  não), cada um como grupo próprio (`GRUPOS_RP_DAP`).
+- **Mantidos pendentes**: vai o grupo em que o protocolo mantido está, e a linha
+  sai da lista enquanto o grupo estiver na DAP.
+- Um cartão por nome + Prec-cp, "Enviar para resolvidos", "Desfazer envio" por
+  registro, "Obs", filtros e PDF, como em "Aguardando OM".
+- Testado com planilha sintética; **não foi medido contra os dados reais**.
+
 **Ordem por data e blocos de mês/ano (pedido do usuário, 30/11/2026).** Em
 "DEA encerrado sem pagamento", "Aguardando homologação OD CPEx" e "DEA
 aguardando análise" os grupos vêm do **mais antigo para o mais novo**, pela data
