@@ -1156,8 +1156,12 @@ var DEV_FALHOU = !Array.isArray(DEVOLVIDOS);
 if(DEV_FALHOU) DEVOLVIDOS = [];
 var DEV_PROTO = {};
 DEVOLVIDOS.forEach(function(r){ (r.protocolos||[]).forEach(function(p){ DEV_PROTO[String(p)] = r; }); });
+// Grupo enviado a "DEA encerrado sem pagamento" (g._enc): só conta a devolução
+// feita depois do envio.
 function devolvidoOM(g){
-  return g._protos.length > 0 && g._protos.every(function(p){ return DEV_PROTO[p]; });
+  return g._protos.length > 0 && g._protos.every(function(p){
+    return DEV_PROTO[p] && !(g._enc && DEV_PROTO[p].em < g._enc.em);
+  });
 }
 function protosDevolvidos(g){
   return g._protos.filter(function(p){ return DEV_PROTO[p]; });
@@ -1178,6 +1182,17 @@ DAP.forEach(function(r){ (r.protocolos||[]).forEach(function(p){ DAP_PROTO[Strin
 function enviadoDAP(g){
   return g._protos.length > 0 && g._protos.every(function(p){ return DAP_PROTO[p]; });
 }
+/* ---------- enviados a "DEA encerrado sem pagamento" (03/12/2026, pedido do usuário) ----------
+   Botão "Enviar para encerrado sem pagamento" na coluna Ação de "Rejeitado em
+   grupo pago": envio direto, sem motivo. O protocolo vira grupo próprio e segue
+   como pendência comum, SEM o selo "pendente confirmado" e sem entrar em
+   "Mantidos pendentes". Lista manual/encerrados.json (window.DEA_ENCERRADOS);
+   desfaz-se no próprio cartão. */
+var ENCERRADOS = window.DEA_ENCERRADOS;
+var ENC_FALHOU = !Array.isArray(ENCERRADOS);
+if(ENC_FALHOU) ENCERRADOS = [];
+var ENC_PROTO = {};
+ENCERRADOS.forEach(function(r){ (r.protocolos||[]).forEach(function(p){ ENC_PROTO[String(p)] = r; }); });
 // Registros de devolução (ou de envio à DAP) de um cartão, que pode juntar vários
 // da mesma pessoa, do mais recente para o mais antigo.
 function regsDevolucao(g){ return regsDoCartao(g, DEV_PROTO); }
@@ -1331,6 +1346,8 @@ if(DEV_FALHOU) avisos.push('Não foi possível carregar a lista de processos dev
   'eles podem estar aparecendo em "DEA encerrado sem pagamento" e fora de "Aguardando OM".');
 if(DAP_FALHOU) avisos.push('Não foi possível carregar a lista de processos enviados à DAP: '+
   'eles podem estar aparecendo nas outras abas e fora de "Aguardando DAP".');
+if(ENC_FALHOU) avisos.push('Não foi possível carregar a lista de protocolos enviados a "DEA encerrado sem pagamento": '+
+  'eles podem estar aparecendo em "Rejeitado em grupo pago".');
 if(LAN_FALHOU) avisos.push('Não foi possível carregar os lançamentos registrados: '+
   'protocolos já lançados podem estar aparecendo em "Homologados para lançamento".');
 if(avisos.length){
@@ -1504,29 +1521,43 @@ function tirarHomologados(g){
 GRUPOS.concat(GRUPOS_EA, GRUPOS_AVULSOS, GRUPOS_EMCURSO_PAGO).forEach(tirarHomologados);
 GRUPOS.concat(GRUPOS_EA, GRUPOS_PF).forEach(function(g){ g._conferir = aConferir(g); });
 /* Rejeitado a conferir de grupo PAGO enviado à DAP (03/12/2026): sai de "Rejeitado
-   em grupo pago" e vira grupo próprio em "Aguardando DAP"; o grupo pago não muda. */
-var GRUPOS_RP_DAP = [], _rpDapVisto = {};
+   em grupo pago" e vira grupo próprio em "Aguardando DAP"; o grupo pago não muda.
+   O mesmo vale para o devolvido à OM a partir dessa aba (botão na coluna Ação,
+   03/12/2026), que vai para "Aguardando OM". A devolução feita em outra aba não
+   conta: se depois o grupo teve pagamento, o rejeitado volta à conferência. */
+var ABA_RP = 'Rejeitado em grupo pago';
+function devolvidoRP(pr){ return !!DEV_PROTO[pr] && DEV_PROTO[pr].aba === ABA_RP; }
+var GRUPOS_RP_FORA = [], GRUPOS_ENC = [], _rpForaVisto = {};
 GRUPOS_COM_PAGO.forEach(function(g){
   g._conferir = g._conferir.filter(function(pr){
-    if(!DAP_PROTO[pr]) return true;
-    if(!_rpDapVisto[pr]){
-      _rpDapVisto[pr] = 1;
+    if(!DAP_PROTO[pr] && !devolvidoRP(pr) && !ENC_PROTO[pr]) return true;
+    if(!_rpForaVisto[pr]){
+      _rpForaVisto[pr] = 1;
       var p = P_DO_PROTO[pr] || g.itens.filter(function(x){ return String(x.protocolo) === pr; })[0];
-      GRUPOS_RP_DAP.push({
+      var novo = {
         id: 'D' + pr, prec_cp: p.prec_cp, segmento: p.segmento || 'Ativa', ano: p.ano,
         nome: p.nome, nomes: [p.nome], qtd: 1, protocolos: [pr], itens: [p],
         nr_bi: p.nr_bi || '???', valor_total: p.valor || 0, status: 'risco',
         sem_acomp: p.tem_acomp ? 0 : 1, incerto: !p.tem_acomp, pagos_pessoa: [],
-        _busca: semAcento(p.nome) + ' ' + p.prec_cp, _protos: [pr]
-      });
+        _busca: semAcento(p.nome) + ' ' + p.prec_cp, _protos: [pr], _rpFora: true
+      };
+      // Enviado a "encerrado sem pagamento": grupo de pendência como os outros.
+      if(ENC_PROTO[pr]){
+        novo.id = 'E' + pr;
+        novo._enc = ENC_PROTO[pr];
+        novo._pagoDe = g;
+        novo._pagosRef = g.itens.filter(function(x){ return x.sit_efetiva_classe === 'pago'; });
+        GRUPOS_ENC.push(novo);
+      } else GRUPOS_RP_FORA.push(novo);
     }
     return false;
   });
 });
 marcarPagosPessoa(GRUPOS_AVULSOS);
 marcarPagosPessoa(GRUPOS_EMCURSO_PAGO);
+marcarPagosPessoa(GRUPOS_ENC);
 // O pago do próprio grupo de origem já é citado no cartão; não é "outro BI".
-GRUPOS_EMCURSO_PAGO.forEach(function(g){
+GRUPOS_EMCURSO_PAGO.concat(GRUPOS_ENC).forEach(function(g){
   g.pagos_pessoa = g.pagos_pessoa.filter(function(q){ return g._pagoDe._protos.indexOf(String(q.protocolo)) === -1; });
 });
 
@@ -1573,7 +1604,7 @@ function soAguardandoAnalise(g){
   var and = g.itens.filter(function(p){ return p.sit_efetiva_classe === 'andamento'; });
   return and.length > 0 && and.every(function(p){ return p.sit_efetiva_cod === 'AGUARDANDO_ANALISE'; });
 }
-var SEM_PAGO = GRUPOS.concat(GRUPOS_AVULSOS, GRUPOS_EMCURSO_PAGO, GRUPOS_EA);
+var SEM_PAGO = GRUPOS.concat(GRUPOS_AVULSOS, GRUPOS_EMCURSO_PAGO, GRUPOS_EA, GRUPOS_ENC);
 // Sem pagamento e não resolvido à mão: pendência em alguma das abas de grupos.
 function vivo(g){ return g.itens.length > 0 && naoPago(g) && !resolvidoManual(g); }
 // Grupos pendentes em que estão os protocolos de um registro de "Mantidos pendentes".
@@ -1604,14 +1635,14 @@ function recortar(){
   // (30/11/2026, pedido do usuário); exibidos em blocos de mês/ano.
   [V.G, V.GC, V.GA].forEach(function(l){ l.sort(porDataGrupo); });
   // "Aguardando OM" (30/11/2026): devolvidos à OM, fora das demais abas de grupos.
-  V.OM = juntarPorPessoa(semPago.filter(function(g){
+  V.OM = juntarPorPessoa(semPago.concat(GRUPOS_RP_FORA).filter(function(g){
     return porSeg(g) && vivo(g) && !enviadoDAP(g) && devolvidoOM(g);
   })).sort(function(a,b){
     var ra = regsDevolucao(a)[0].em, rb = regsDevolucao(b)[0].em;
     return ra < rb ? 1 : ra > rb ? -1 : 0;
   });
   // "Aguardando DAP" (03/12/2026): como a "Aguardando OM".
-  V.DAP = juntarPorPessoa(semPago.concat(GRUPOS_RP_DAP).filter(function(g){
+  V.DAP = juntarPorPessoa(semPago.concat(GRUPOS_RP_FORA).filter(function(g){
     return porSeg(g) && vivo(g) && enviadoDAP(g);
   })).sort(function(a,b){
     var ra = regsDAP(a)[0].em, rb = regsDAP(b)[0].em;
@@ -1888,6 +1919,8 @@ function desenharGrupos(lista, pref, modo){
       verd = 'Pago em '+esc(pf.anos_txt);
       cont.push('<span class="selo pago">crédito pago em '+esc(pf.anos_txt)+'</span>');
     }
+    if(g._enc && modo === 'ano') cont.push('<span class="selo-aviso" title="Rejeitado com valor diferente do protocolo pago do mesmo grupo">'+
+      'grupo com pago: '+esc(g._pagosRef.map(function(q){ return q.protocolo; }).join(', '))+'</span>');
     // Mantido pendente pelo administrador: sem o aviso de pago em outro BI (29/09/2026).
     var mant = modo !== 'pf' && modo !== 'rp' && mantidoManual(g);
     if(mant) cont.push('<span class="selo-mantido" title="O administrador confirmou que é pendência sem relação com outro protocolo pago">pendente confirmado</span>');
@@ -1944,7 +1977,7 @@ function desenharGrupos(lista, pref, modo){
           b.addEventListener('click', function(){ pedirManter(g, modo, b.dataset.proto ? [b.dataset.proto] : null); });
         });
         corpo.querySelectorAll('[data-devolver]').forEach(function(b){
-          b.addEventListener('click', function(){ pedirDevolver(g, modo); });
+          b.addEventListener('click', function(){ pedirDevolver(g, modo, b.dataset.proto ? [b.dataset.proto] : null); });
         });
         corpo.querySelectorAll('[data-desfazer-om]').forEach(function(b){
           b.addEventListener('click', function(){ pedirDesfazerOM(regsDevolucao(g)[+b.dataset.desfazerOm || 0]); });
@@ -1952,6 +1985,12 @@ function desenharGrupos(lista, pref, modo){
         corpo.querySelectorAll('[data-dap]').forEach(function(b){
           // Em "Rejeitado em grupo pago" vão só os rejeitados a conferir, não os pagos.
           b.addEventListener('click', function(){ pedirDAP(b, dadosPedido(g, modo, modo === 'rp' ? g._conferir.slice() : null)); });
+        });
+        corpo.querySelectorAll('[data-encerrar]').forEach(function(b){
+          b.addEventListener('click', function(){ pedirDireto(b, 'dea-enviar-encerrado', dadosPedido(g, modo, [b.dataset.proto])); });
+        });
+        corpo.querySelectorAll('[data-desfazer-enc]').forEach(function(b){
+          b.addEventListener('click', function(){ pedirDesfazerEnc(g._enc); });
         });
         corpo.querySelectorAll('[data-desfazer-dap]').forEach(function(b){
           b.addEventListener('click', function(){ pedirDesfazerDAP(regsDAP(g)[+b.dataset.desfazerDap || 0]); });
@@ -1971,6 +2010,11 @@ function explicacaoGrupo(g, modo){
       '(mesmo nome, Prec-cp e Nr BI), o grupo volta às abas de pendência. '+
       'Se o envio foi feito por engano, use "Desfazer envio".';
   }
+  if(modo === 'om' && (g._partes || [g]).every(function(x){ return x._rpFora; })){
+    return 'Protocolo rejeitado de um grupo que teve outro protocolo pago, devolvido à OM pelo administrador. '+
+      'Fica aqui até a devolução ser desfeita, o protocolo ser enviado para resolvidos ou '+
+      'enviado à DAP; se a OM lançar um protocolo novo, confira e dê baixa neste.';
+  }
   if(modo === 'om'){
     return 'Processo sem pagamento devolvido à OM de origem pelo administrador. Aguarda a OM: se ela lançar '+
       'um protocolo novo no mesmo grupo (mesmo nome, Prec-cp e Nr BI), o grupo volta às abas de pendência. '+
@@ -1980,7 +2024,13 @@ function explicacaoGrupo(g, modo){
     return 'Um protocolo deste grupo (mesmo nome, Prec-cp e Nr BI) foi pago, mas os destacados foram rejeitados '+
       'com valor diferente do pago — podem ser outra dívida, que o pagamento não quitou. Confira cada um: se o crédito '+
       'é o mesmo do pago, envie para resolvidos; se é outra pendência, mantenha pendente (ele passa a figurar sozinho '+
-      'em "DEA encerrado sem pagamento").';
+      'em "DEA encerrado sem pagamento"); se foi devolvido à OM de origem, use "Devolver para OM".';
+  }
+  if(g._enc){
+    return 'Protocolo rejeitado de um grupo do mesmo nome, Prec-cp e Nr BI em que houve pagamento ('+
+      g._pagosRef.map(function(p){ return p.protocolo+' — '+p.valor_fmt; }).join('; ')+
+      '), com valor diferente. O administrador o enviou de "Rejeitado em grupo pago" para cá em '+
+      dataHoraBR(g._enc.em)+'. Se foi por engano, use "Desfazer envio".';
   }
   if(g._pagoDe){
     var varPg = g._pagosRef.length > 1;
@@ -2068,7 +2118,9 @@ function corpoGrupo(g, modo){
     var acaoLinha = colAcao
       ? '<td>'+(conf
           ? '<span class="acoes-linha"><button class="btn-exp" type="button" data-resolver data-proto="'+esc(pr)+'">Enviar para resolvidos</button>'+
-            '<button class="btn-exp" type="button" data-manter data-proto="'+esc(pr)+'">Manter pendente</button></span>'
+            '<button class="btn-exp" type="button" data-manter data-proto="'+esc(pr)+'">Manter pendente</button>'+
+            (rp ? '<button class="btn-exp" type="button" data-devolver data-proto="'+esc(pr)+'">Devolver para OM</button>'+
+              '<button class="btn-exp" type="button" data-encerrar data-proto="'+esc(pr)+'" title="Envia direto para a aba DEA encerrado sem pagamento, sem confirmação">Enviar para encerrado sem pagamento</button>' : '')+'</span>'
           : separavel && p.sit_efetiva_classe !== 'pago'
             ? '<span class="acoes-linha"><button class="btn-exp" type="button" data-manter data-proto="'+esc(pr)+
               '" title="Separa só este protocolo do grupo: pendência própria, sem relação com os demais">Manter pendente</button></span>'
@@ -2172,7 +2224,8 @@ function corpoGrupo(g, modo){
   // pendente não tem "Manter pendente" (desfaz-se na aba "Mantidos pendentes"),
   // mas pode ser enviado para resolvidos: o resolvido prevalece sobre o mantido
   // (09/10/2026, pedido do usuário).
-  // "Devolver para OM" só em "DEA encerrado sem pagamento" (30/11/2026); na aba
+  // "Devolver para OM" em "DEA encerrado sem pagamento" (30/11/2026) e, por linha,
+  // em "Rejeitado em grupo pago" (03/12/2026); na aba
   // "Aguardando OM" o grupo pode ir para resolvidos ou ter a devolução desfeita.
   // "Enviar DAP" (03/12/2026): em "DEA encerrado sem pagamento", "Aguardando OM",
   // "DEA aguardando análise" e "Rejeitado em grupo pago" (e em "Mantidos pendentes",
@@ -2201,6 +2254,7 @@ function corpoGrupo(g, modo){
     ? '<div class="acoes-admin"><button class="btn secundario" type="button" data-resolver>Enviar para resolvidos</button>'+
       (modo === 'ano' ? '<button class="btn secundario" type="button" data-devolver>Devolver para OM</button>' : '')+
       (modo === 'ano' || modo === 'analise' ? btDAP : '')+
+      (modo === 'ano' && g._enc ? '<button class="btn secundario" type="button" data-desfazer-enc title="Devolve o protocolo a Rejeitado em grupo pago">Desfazer envio</button>' : '')+
       (mant
         ? '<span class="dica">"Enviar para resolvidos" tira o grupo do painel e prevalece sobre a marcação de mantido pendente. '+
           'Pede o motivo e pode ser desfeito na aba "Resolvidos manualmente".</span></div>'
@@ -2230,7 +2284,7 @@ var MODOS_OBS = {ano:1, om:1, dap:1, cpex:1, analise:1};
 var NOME_ABA = {ano:'DEA encerrado sem pagamento', cpex:'Aguardando homologação OD CPEx',
                 analise:'DEA aguardando análise', om:'Aguardando OM',
                 dap:'Aguardando DAP', mp:'Mantidos pendentes',
-                rp:'Rejeitado em grupo pago'};
+                rp: ABA_RP};
 // Se a ferramenta não confirmar em 2 s que recebeu o pedido, a página
 // dela está desatualizada (aberta antes de uma publicação) e ignora o pedido:
 // avisa em vez de falhar em silêncio (30/11/2026).
@@ -2279,29 +2333,37 @@ function pedirResolver(g, modo, protos){
 function pedirManter(g, modo, protos){
   avisarPai({tipo:'dea-manter-pendente', grupo: dadosPedido(g, modo, protos)});
 }
-function pedirDevolver(g, modo){
-  avisarPai({tipo:'dea-devolver-om', grupo: dadosPedido(g, modo, null)});
+function pedirDevolver(g, modo, protos){
+  avisarPai({tipo:'dea-devolver-om', grupo: dadosPedido(g, modo, protos)});
 }
-// Envio direto à DAP: a ferramenta grava e recarrega o painel. Um de cada vez (a
+// Envio direto (à DAP ou a "encerrado sem pagamento"): a ferramenta grava e recarrega o painel. Um de cada vez (a
 // lista é regravada inteira a cada envio); se falhar, avisa e libera o botão.
-var dapBotao = null;
-function pedirDAP(botao, grupo){
-  if(dapBotao) return;
+var diretoBotao = null, diretoTexto = '';
+function pedirDAP(botao, grupo){ pedirDireto(botao, 'dea-enviar-dap', grupo); }
+function pedirDireto(botao, tipo, grupo){
+  if(diretoBotao) return;
   if(window.parent !== window){
-    dapBotao = botao;
+    diretoBotao = botao;
+    diretoTexto = botao.textContent;
     botao.disabled = true;
     botao.textContent = 'Enviando…';
   }
-  avisarPai({tipo:'dea-enviar-dap', grupo: grupo});
+  avisarPai({tipo: tipo, grupo: grupo});
 }
 window.addEventListener('message', function(e){
   if(e.source !== window.parent || e.origin !== window.location.origin) return;
-  if(!e.data || e.data.tipo !== 'dea-dap-resultado' || !dapBotao) return;
-  dapBotao.disabled = false;
-  dapBotao.textContent = 'Enviar DAP';
-  dapBotao = null;
-  window.alert('Não foi enviado à DAP. ' + (e.data.error || ''));
+  if(!e.data || e.data.tipo !== 'dea-direto-resultado' || !diretoBotao) return;
+  diretoBotao.disabled = false;
+  diretoBotao.textContent = diretoTexto;
+  diretoBotao = null;
+  window.alert('Não foi enviado. ' + (e.data.error || ''));
 });
+function pedirDesfazerEnc(r){
+  if(!r) return;
+  avisarPai({tipo:'dea-desfazer-encerrado', registro:{
+    id: r.id, nome: r.nome, prec_cp: r.prec_cp, ano: r.ano, protocolos: r.protocolos
+  }});
+}
 function pedirDesfazerDAP(r){
   if(!r) return;
   avisarPai({tipo:'dea-desfazer-dap', registro:{
@@ -2332,7 +2394,7 @@ pintaGrupos();
 /* ---- 1o. Aguardando OM (30/11/2026) ---- */
 document.getElementById('notaOM').innerHTML =
   'Grupos de <b>DEA encerrado sem pagamento</b> que o administrador marcou como <b>devolvidos à OM de origem</b> '+
-  '(botão <b>Devolver para OM</b>): aguardam providência da OM. Se a OM lançar um <b>protocolo novo</b> no mesmo grupo '+
+  '(botão <b>Devolver para OM</b>), e os rejeitados devolvidos a partir de <b>Rejeitado em grupo pago</b>: aguardam providência da OM. Se a OM lançar um <b>protocolo novo</b> no mesmo grupo '+
   '(mesmo nome, Prec-cp e Nr BI), o grupo sai daqui e volta às abas de pendência, com o selo <b>devolvido à OM</b>. '+
   'Se o grupo for <b>enviado para resolvidos</b>, o resolvido prevalece. '+
   (ADMIN ? 'Como administrador, você pode <b>desfazer a devolução</b> no próprio grupo.'
@@ -2489,7 +2551,7 @@ document.getElementById('notaRP').innerHTML =
   'que atravessam a virada do ano (os da aba <b>Pago em outro ano</b>). '+
   'Para cada protocolo destacado, o administrador escolhe: <b>Enviar para resolvidos</b> (é o mesmo crédito do '+
   'pago) ou <b>Manter pendente</b> (é outra pendência: ele passa a figurar sozinho em <b>DEA encerrado sem '+
-  'pagamento</b>). Os dois saem desta aba.';
+  'pagamento</b>) <b>Devolver para OM</b> (vai para <b>Aguardando OM</b>) ou <b>Enviar para encerrado sem pagamento</b> (direto, como pendência comum). Todos saem desta aba.';
 
 var rpEstado = {ano:'', busca:'', protocolo:''};
 function rpFiltrados(){ return filtrarGrupos(V.RP, rpEstado); }

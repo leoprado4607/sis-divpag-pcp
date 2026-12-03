@@ -29,7 +29,8 @@ import { ArrowLeft, Lock, LogOut, Loader2, RefreshCw } from 'lucide-react';
 // casca grava direto no /api/dea, sem janela, e devolve o resultado ao painel
 // por postMessage (o painel atualiza sem recarregar); manual/observacoes.json.
 // "Enviar DAP": envio direto, sem janela nem motivo; grava em manual/dap.json e
-// recarrega o painel. Só o "Desfazer envio" abre a janela de confirmação.
+// recarrega o painel. Só o "Desfazer envio" abre a janela de confirmação. Igual para
+// "Enviar para encerrado sem pagamento" (manual/encerrados.json).
 
 interface GrupoResolver {
   protocolos: string[];
@@ -48,7 +49,7 @@ interface ItemLancamento { protocolo: string; nome: string; prec_cp: string; ano
 interface RegistroDesfazer { id: string; nome: string; prec_cp: string; ano: string; protocolos: string[] }
 type PedidoResolvido =
   | { tipo: 'resolver' | 'manter' | 'lancar' | 'devolver'; grupo: GrupoResolver }
-  | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap'; registro: RegistroDesfazer };
+  | { tipo: 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap' | 'desfazer-encerrado'; registro: RegistroDesfazer };
 
 // Textos e ação do /api/dea de cada pedido.
 const PEDIDOS = {
@@ -61,6 +62,7 @@ const PEDIDOS = {
   devolver: { titulo: 'Devolver para OM', botao: 'Devolver para OM', acao: 'devolver-om' },
   'desfazer-devolvido': { titulo: 'Desfazer devolução à OM', botao: 'Desfazer', acao: 'desfazer-devolvido' },
   'desfazer-dap': { titulo: 'Desfazer envio à DAP', botao: 'Desfazer', acao: 'desfazer-dap' },
+  'desfazer-encerrado': { titulo: 'Desfazer envio a encerrado sem pagamento', botao: 'Desfazer', acao: 'desfazer-encerrado' },
 } as const;
 
 const TIPO_MARCAR: Record<string, 'resolver' | 'manter' | 'lancar' | 'devolver'> = {
@@ -81,10 +83,10 @@ const OMS = [
   'HGuN',
   '7º BE Cmb',
 ];
-const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap'> = {
+const TIPO_DESFAZER: Record<string, 'desfazer' | 'desfazer-pendente' | 'desfazer-lancamento' | 'desfazer-devolvido' | 'desfazer-dap' | 'desfazer-encerrado'> = {
   'dea-desfazer-resolvido': 'desfazer', 'dea-desfazer-pendente': 'desfazer-pendente',
   'dea-desfazer-lancamento': 'desfazer-lancamento', 'dea-desfazer-devolvido': 'desfazer-devolvido',
-  'dea-desfazer-dap': 'desfazer-dap',
+  'dea-desfazer-dap': 'desfazer-dap', 'dea-desfazer-encerrado': 'desfazer-encerrado',
 };
 
 // Mês anterior ao atual, "AAAA-MM": a folha costuma ser a do mês que passou.
@@ -201,7 +203,8 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
     const aoReceber = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== iframeRef.current?.contentWindow) return;
       if (e.data?.tipo === 'dea-obs') { salvarObs(e.data, e.source as Window); return; }
-      if (e.data?.tipo === 'dea-enviar-dap') { enviarDap(e.data, e.source as Window); return; }
+      if (e.data?.tipo === 'dea-enviar-dap') { enviarDireto('enviar-dap', e.data, e.source as Window); return; }
+      if (e.data?.tipo === 'dea-enviar-encerrado') { enviarDireto('enviar-encerrado', e.data, e.source as Window); return; }
       const p = lerPedido(e.data);
       if (!p) return;
       // Confirma ao painel que a tela abriu (senão ele avisa que a página está desatualizada).
@@ -231,16 +234,16 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
     }
   }
 
-  // "Enviar DAP": grava direto. Dando certo, recarrega o painel; senão, responde
-  // {tipo:'dea-dap-resultado', ok:false, error} para ele avisar e liberar o botão.
-  async function enviarDap(data: any, alvo: Window) {
+  // "Enviar DAP" e "Enviar para encerrado sem pagamento": grava direto. Dando certo, recarrega o painel; senão, responde
+  // {tipo:'dea-direto-resultado', ok:false, error} para ele avisar e liberar o botão.
+  async function enviarDireto(acao: 'enviar-dap' | 'enviar-encerrado', data: any, alvo: Window) {
     alvo.postMessage({ tipo: 'dea-pedido-aberto' }, window.location.origin);
     const falhar = (error: string) =>
-      alvo.postMessage({ tipo: 'dea-dap-resultado', ok: false, error }, window.location.origin);
+      alvo.postMessage({ tipo: 'dea-direto-resultado', ok: false, error }, window.location.origin);
     const grupo = lerGrupo(data.grupo);
     if (!grupo) { falhar('Grupo inválido.'); return; }
     try {
-      const r = await postDea({ acao: 'enviar-dap', grupo });
+      const r = await postDea({ acao, grupo });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { falhar(d?.error || 'Não foi possível enviar.'); return; }
       setVersaoPainel((v) => v + 1);
@@ -529,6 +532,8 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
                     ? `Protocolos ${pedido.registro.protocolos.join(', ')} voltarão a "Homologados para lançamento".`
                   : pedido.tipo === 'desfazer-devolvido'
                     ? `Protocolos ${pedido.registro.protocolos.join(', ')} saem de "Aguardando OM" e voltam para a aba de grupos correspondente.`
+                  : pedido.tipo === 'desfazer-encerrado'
+                    ? `Protocolos ${pedido.registro.protocolos.join(', ')} saem de "DEA encerrado sem pagamento" e voltam para "Rejeitado em grupo pago".`
                   : pedido.tipo === 'desfazer-dap'
                     ? `Protocolos ${pedido.registro.protocolos.join(', ')} saem de "Aguardando DAP" e voltam para a aba em que estariam.`
                     : `Protocolos ${pedido.registro.protocolos.join(', ')} perdem o selo "pendente confirmado"; o rejeitado de grupo pago volta para "Rejeitado em grupo pago".`}
@@ -542,8 +547,9 @@ const DeaDashboard: React.FC<DeaDashboardProps> = ({ onBack }) => {
             )}
             {pedido.tipo === 'devolver' && (
               <p className="mt-3 text-xs text-army-green/75">
-                O processo foi devolvido à OM de origem. O grupo sai de "DEA encerrado sem pagamento" e fica em "Aguardando OM";
-                se a OM lançar um protocolo novo no mesmo grupo, ele volta às abas de pendência. Pode ser desfeito na própria aba.
+                {pedido.grupo.aba === 'Rejeitado em grupo pago'
+                  ? 'O processo foi devolvido à OM de origem. Só este protocolo sai de "Rejeitado em grupo pago" e fica em "Aguardando OM"; o restante do grupo não muda. Pode ser desfeito na própria aba.'
+                  : 'O processo foi devolvido à OM de origem. O grupo sai de "DEA encerrado sem pagamento" e fica em "Aguardando OM"; se a OM lançar um protocolo novo no mesmo grupo, ele volta às abas de pendência. Pode ser desfeito na própria aba.'}
               </p>
             )}
             {pedido.tipo === 'devolver' && (

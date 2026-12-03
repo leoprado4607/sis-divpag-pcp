@@ -167,7 +167,7 @@ def cmd_semear(a):
 
 
 MANUAIS = ["resolvidos.json", "pendentes.json", "lancados.json", "sippes.json", "observacoes.json",
-           "devolvidos.json", "dap.json"]
+           "devolvidos.json", "dap.json", "encerrados.json"]
 
 
 def cmd_backup(a):

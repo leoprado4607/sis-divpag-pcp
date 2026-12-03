@@ -58,6 +58,9 @@ export const DEA_DEVOLVIDOS_PATH = 'manual/devolvidos.json';
 // Grupos enviados à DAP (botão "Enviar DAP", 03/12/2026): envio direto, sem
 // motivo. Vão para a aba "Aguardando DAP".
 export const DEA_DAP_PATH = 'manual/dap.json';
+// Rejeitados de grupo pago enviados direto a "DEA encerrado sem pagamento"
+// (03/12/2026): sem motivo, fora de "Mantidos pendentes".
+export const DEA_ENCERRADOS_PATH = 'manual/encerrados.json';
 const OBS_MAX = 150;
 const OM_MAX = 60;
 
@@ -269,7 +272,7 @@ interface ArquivoResolvidos {
 
 // As duas listas manuais têm o mesmo formato; muda o arquivo e a chave da lista
 // ("resolvidos" / "pendentes"), para o resolvidos.json continuar idêntico.
-type TipoManual = 'resolvidos' | 'pendentes' | 'lancados' | 'sippes' | 'observacoes' | 'devolvidos' | 'dap';
+type TipoManual = 'resolvidos' | 'pendentes' | 'lancados' | 'sippes' | 'observacoes' | 'devolvidos' | 'dap' | 'encerrados';
 const MANUAL: Record<TipoManual, { path: string; local: string }> = {
   resolvidos: { path: DEA_RESOLVIDOS_PATH, local: 'resolvidos-manuais.json' },
   pendentes: { path: DEA_PENDENTES_PATH, local: 'pendentes-manuais.json' },
@@ -278,6 +281,7 @@ const MANUAL: Record<TipoManual, { path: string; local: string }> = {
   observacoes: { path: DEA_OBS_PATH, local: 'observacoes-manuais.json' },
   devolvidos: { path: DEA_DEVOLVIDOS_PATH, local: 'devolvidos-manuais.json' },
   dap: { path: DEA_DAP_PATH, local: 'dap-manuais.json' },
+  encerrados: { path: DEA_ENCERRADOS_PATH, local: 'encerrados-manuais.json' },
 };
 
 function storageCfg(): { url: string; key: string } | null {
@@ -358,11 +362,11 @@ function idGrupo(protocolos: string[]): string {
 function anexarAoDados(
   dados: Buffer, res: ArquivoResolvidos | null, pen: ArquivoResolvidos | null, lan: ArquivoResolvidos | null,
   sip: ArquivoResolvidos | null, obs: ArquivoResolvidos | null, dev: ArquivoResolvidos | null,
-  dap: ArquivoResolvidos | null, admin: boolean,
+  dap: ArquivoResolvidos | null, enc: ArquivoResolvidos | null, admin: boolean,
 ): Buffer {
   // "<" escapado: o conteúdo vem de texto digitado (motivo, nome).
   const json = (arq: ArquivoResolvidos | null) => JSON.stringify(arq ? arq.resolvidos : null).replace(/</g, '\\u003c');
-  const js = `\nwindow.DEA_RESOLVIDOS=${json(res)};window.DEA_PENDENTES=${json(pen)};window.DEA_LANCADOS=${json(lan)};window.DEA_SIPPES=${json(sip)};window.DEA_OBS=${json(obs)};window.DEA_DEVOLVIDOS=${json(dev)};window.DEA_DAP=${json(dap)};window.DEA_ADMIN=${admin};\n`;
+  const js = `\nwindow.DEA_RESOLVIDOS=${json(res)};window.DEA_PENDENTES=${json(pen)};window.DEA_LANCADOS=${json(lan)};window.DEA_SIPPES=${json(sip)};window.DEA_OBS=${json(obs)};window.DEA_DEVOLVIDOS=${json(dev)};window.DEA_DAP=${json(dap)};window.DEA_ENCERRADOS=${json(enc)};window.DEA_ADMIN=${admin};\n`;
   return Buffer.concat([dados, Buffer.from(js, 'utf8')]);
 }
 
@@ -451,6 +455,8 @@ async function statusAtualizacao(cfg: GithubCfg) {
 //   POST /api/dea  {acao: 'desfazer-devolvido', id, motivo?} (só admin)
 //   POST /api/dea  {acao: 'enviar-dap', grupo}            (só admin; sem motivo)
 //   POST /api/dea  {acao: 'desfazer-dap', id, motivo?}    (só admin)
+//   POST /api/dea  {acao: 'enviar-encerrado', grupo}      (só admin; sem motivo)
+//   POST /api/dea  {acao: 'desfazer-encerrado', id, motivo?} (só admin)
 //   POST /api/dea  {acao: 'salvar-obs', protocolos, texto}   (só admin; texto vazio apaga)
 // ---------------------------------------------------------------------------
 export async function handleDea(req: any, res: any): Promise<void> {
@@ -488,17 +494,17 @@ export async function handleDea(req: any, res: any): Promise<void> {
       if (!sessaoValida(req)) {
         return send(res, 401, '/* acesso restrito */', { 'Content-Type': 'application/javascript; charset=utf-8', ...HEADERS_PRIVADOS });
       }
-      const [dados, resolvidos, pendentes, lancados, sippes, observacoes, devolvidos, dap] = await Promise.all([
+      const [dados, resolvidos, pendentes, lancados, sippes, observacoes, devolvidos, dap, encerrados] = await Promise.all([
         lerDadosJs(), lerManual('resolvidos').catch(() => null), lerManual('pendentes').catch(() => null),
         lerManual('lancados').catch(() => null), lerManual('sippes').catch(() => null),
         lerManual('observacoes').catch(() => null), lerManual('devolvidos').catch(() => null),
-        lerManual('dap').catch(() => null),
+        lerManual('dap').catch(() => null), lerManual('encerrados').catch(() => null),
       ]);
       if (!dados) {
         // Sem corpo JS: o painel mostra o próprio aviso de "dados indisponíveis".
         return send(res, 503, '/* dados indisponíveis */', { 'Content-Type': 'application/javascript; charset=utf-8', ...HEADERS_PRIVADOS });
       }
-      const corpo = anexarAoDados(dados, resolvidos, pendentes, lancados, sippes, observacoes, devolvidos, dap, papelDaSessao(req) === 'admin');
+      const corpo = anexarAoDados(dados, resolvidos, pendentes, lancados, sippes, observacoes, devolvidos, dap, encerrados, papelDaSessao(req) === 'admin');
       return send(res, 200, corpo, { 'Content-Type': 'application/javascript; charset=utf-8', ...HEADERS_PRIVADOS });
     }
 
@@ -603,11 +609,13 @@ export async function handleDea(req: any, res: any): Promise<void> {
         'desfazer-devolvido': { tipo: 'devolvidos', marcar: false },
         'enviar-dap': { tipo: 'dap', marcar: true },
         'desfazer-dap': { tipo: 'dap', marcar: false },
+        'enviar-encerrado': { tipo: 'encerrados', marcar: true },
+        'desfazer-encerrado': { tipo: 'encerrados', marcar: false },
       };
       const acaoManual = ACOES_MANUAIS[String(body?.acao || '')];
       if (acaoManual) {
         const { tipo, marcar } = acaoManual;
-        const nomeLista = { resolvidos: 'resolvidos', pendentes: 'mantidos pendentes', lancados: 'lançamentos registrados', sippes: 'lançados no SIPPES', observacoes: 'observações', devolvidos: 'devolvidos à OM', dap: 'enviados à DAP' }[tipo];
+        const nomeLista = { resolvidos: 'resolvidos', pendentes: 'mantidos pendentes', lancados: 'lançamentos registrados', sippes: 'lançados no SIPPES', observacoes: 'observações', devolvidos: 'devolvidos à OM', dap: 'enviados à DAP', encerrados: 'enviados a encerrado sem pagamento' }[tipo];
         // Basta a sessão de administrador (login com DEA_ADMIN_PASSWORD): desde
         // 07/10/2026 a senha não é redigitada a cada ação.
         if (papelDaSessao(req) !== 'admin') {
@@ -637,7 +645,7 @@ export async function handleDea(req: any, res: any): Promise<void> {
           const mesFolha = texto(body?.mes_folha, 7);
           if (tipo === 'lancados') {
             if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mesFolha)) return sendJson(res, 400, { error: 'Informe o mês da folha.' });
-          } else if (tipo !== 'dap' && motivo.length < 5) {
+          } else if (tipo !== 'dap' && tipo !== 'encerrados' && motivo.length < 5) {
             return sendJson(res, 400, { error: 'Informe o motivo (mínimo de 5 caracteres).' });
           }
           // "Registrar lançamento" em lote (02/12/2026): um registro por protocolo, para
@@ -648,7 +656,9 @@ export async function handleDea(req: any, res: any): Promise<void> {
             return sendJson(res, 400, { error: 'Lote inválido. Recarregue a página (Ctrl+F5) e tente de novo.' });
           }
           const id = idGrupo(protocolos);
-          if (arq.resolvidos.some((x) => x.id === id)) {
+          // O devolvido antigo pode ter reaparecido nas pendências (o grupo teve pagamento):
+          // a devolução nova substitui a antiga, abaixo (03/12/2026).
+          if (tipo !== 'devolvidos' && arq.resolvidos.some((x) => x.id === id)) {
             return sendJson(res, 409, { error: `Este grupo já está nos ${nomeLista}.` });
           }
           // Não se mantém pendente um protocolo resolvido. O contrário é permitido
@@ -663,17 +673,18 @@ export async function handleDea(req: any, res: any): Promise<void> {
             }
           }
           // Reenvio à DAP: o grupo que voltou às pendências por protocolo novo é enviado
-          // de novo com um clique; os protocolos dele saem dos registros antigos.
-          if (tipo === 'dap') {
+          // de novo com um clique; os protocolos dele saem dos registros antigos. O mesmo
+          // na devolução à OM (03/12/2026): antes o servidor recusava devolver de novo.
+          if (tipo === 'dap' || tipo === 'devolvidos') {
             arq.resolvidos = arq.resolvidos.flatMap((x) => {
               const resto = (x.protocolos || []).filter((p) => !protocolos.includes(String(p)));
               if (resto.length === (x.protocolos || []).length) return [x];
-              arq.log.push({ acao: 'alterar', id: x.id, protocolos: x.protocolos, nome: x.nome, motivo: 'reenviado à DAP', em });
+              arq.log.push({ acao: 'alterar', id: x.id, protocolos: x.protocolos, nome: x.nome, motivo: tipo === 'dap' ? 'reenviado à DAP' : 'devolvido de novo à OM', em });
               return resto.length ? [{ ...x, id: idGrupo(resto), protocolos: resto }] : [];
             });
           }
-          // Nem em dois registros da mesma lista de mantidos, lançados ou devolvidos.
-          if (tipo !== 'resolvidos' && tipo !== 'dap') {
+          // Nem em dois registros da mesma lista de mantidos ou lançados.
+          if (tipo !== 'resolvidos' && tipo !== 'dap' && tipo !== 'devolvidos') {
             const ja = protocolos.filter((p) => arq.resolvidos.some((x) => (x.protocolos || []).includes(p)));
             if (ja.length) return sendJson(res, 409, { error: `Protocolo(s) ${ja.join(', ')} já consta(m) nos ${nomeLista}.` });
           }

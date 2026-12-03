@@ -161,6 +161,26 @@ caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
   Desde 03/12/2026 (pedido do usuário) o campo é uma **lista suspensa** com as
   OM da constante `OMS` do `DeaDashboard.tsx`; para incluir ou tirar uma OM,
   basta mudar essa lista. Os nomes digitados antes continuam como estão.
+- **Devolver a partir de "Rejeitado em grupo pago"** (03/12/2026, pedido do
+  usuário): botão "Devolver para OM" na coluna Ação, por protocolo destacado.
+  Só ele vai para "Aguardando OM", como grupo próprio (`GRUPOS_RP_FORA`, o mesmo
+  da DAP); o grupo pago não muda. Fica lá até desfazer, resolver ou enviar à DAP
+  (protocolo novo da OM **não** o tira da aba). Só vale para o registro com
+  `aba` = "Rejeitado em grupo pago" (`devolvidoRP()`): o devolvido em outra aba
+  cujo grupo teve pagamento depois volta à conferência, como antes.
+- **Devolver de novo** (03/12/2026): o servidor recusava ("já consta") o
+  protocolo com devolução antiga que tinha voltado às pendências. Agora a
+  devolução nova substitui a antiga, como no reenvio à DAP (fica no `log`).
+- **"Enviar para encerrado sem pagamento"** (03/12/2026, pedido do usuário):
+  botão na coluna Ação de "Rejeitado em grupo pago", por protocolo, só admin.
+  Envio direto, sem motivo nem janela; o protocolo vira grupo próprio
+  (`GRUPOS_ENC`) em "DEA encerrado sem pagamento", como pendência comum: sem o
+  selo "pendente confirmado" e fora de "Mantidos pendentes" (é a diferença para
+  "Manter pendente"), com o selo "grupo com pago". Aceita todas as ações da aba
+  e "Desfazer envio". Lista `manual/encerrados.json` (em dev,
+  `encerrados-manuais.json`, `window.DEA_ENCERRADOS`), ações `enviar-encerrado` e
+  `desfazer-encerrado`; entra no backup. Devolução à OM anterior ao envio não
+  conta. Resolvido, mantido pendente ou pago prevalecem.
 - **Um cartão por pessoa** (30/11/2026, pedido do usuário): em "Aguardando OM"
   os grupos devolvidos de **mesmo nome e Prec-cp** (qualquer Nr BI ou ano)
   ficam num só cartão (`juntarPorPessoa()`), com os protocolos em ordem de
@@ -195,7 +215,7 @@ caracteres) e o grupo vai para a aba **"Aguardando OM"**, ao lado.
   mantido pendente continuam guardados: "Desfazer envio" devolve o grupo à aba
   em que ele estaria.
 - **Rejeitado em grupo pago**: vão só os rejeitados "a conferir" (os pagos
-  não), cada um como grupo próprio (`GRUPOS_RP_DAP`).
+  não), cada um como grupo próprio (`GRUPOS_RP_FORA`).
 - **Mantidos pendentes**: vai o grupo em que o protocolo mantido está, e a linha
   sai da lista enquanto o grupo estiver na DAP.
 - Um cartão por nome + Prec-cp, "Enviar para resolvidos", "Desfazer envio" por
